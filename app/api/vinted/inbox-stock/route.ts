@@ -191,7 +191,14 @@ async function save(itemId: string, input: Record<string, unknown>) {
   if (draft.notionStockAttempt) {
     try {
       const pageId = await findCreatedStockPage(connection, itemId, draft.notionStockAttempt);
-      return await draftRepository.update(draft.id, { notionStockPageId: pageId, status: "ready" });
+      const updates: { notionStockPageId: string; status: "ready"; title?: string; description?: string } = {
+        notionStockPageId: pageId,
+        status: "ready",
+      };
+      // Check Stock save can carry edited copy. Apply it while linking the found page.
+      if (input.title !== undefined) updates.title = textField(input.title, 100, "Vinted title");
+      if (input.description !== undefined) updates.description = textField(input.description, 2000, "Vinted description");
+      return await draftRepository.update(draft.id, updates);
     } catch (error) {
       throw new InboxError(
         error instanceof NotionStockError ? error.message : "A Stock page was found. Try Check Stock save again to finish linking it locally.",

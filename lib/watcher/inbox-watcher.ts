@@ -187,14 +187,15 @@ async function createWatchedSession(folderPath: string) {
   });
 }
 
-async function importLooseAndGroupedFiles(
+export async function importLooseAndGroupedFiles(
   folderPath: string,
   options?: {
     forceRegroupExistingLoose?: boolean;
     useVisualDescriptors?: boolean;
     clusterLoosePhotos?: boolean;
     respectPause?: boolean;
-  }
+  },
+  dependencies: { runGrouping?: typeof runSessionAutoGrouping } = {}
 ) {
   const watcherState = await readInboxWatcherState();
   const runtime = getRuntimeState();
@@ -265,8 +266,10 @@ async function importLooseAndGroupedFiles(
     let importedCount = 0;
     let nextSortOrder = existingPhotoAssets.length;
     const processedFingerprints = watcherState.processedFingerprints.slice();
+    const uploadedStoragePaths: string[] = [];
 
-    for (const absolutePath of files) {
+    try {
+      for (const absolutePath of files) {
       const fileStat = await stat(absolutePath);
 
       if (!fileStat.isFile()) {
@@ -293,6 +296,7 @@ async function importLooseAndGroupedFiles(
           bytes.byteOffset + bytes.byteLength
         ) as ArrayBuffer,
       });
+      uploadedStoragePaths.push(storedPhotoAsset.storagePath);
 
       const photoAsset: PhotoAsset = {
         id: assetId,
@@ -319,6 +323,13 @@ async function importLooseAndGroupedFiles(
       processedFingerprints.push(sourceFingerprint);
       importedCount += 1;
       nextSortOrder += 1;
+      }
+    } catch (error) {
+      // Remove files written before a failed import so they do not stay as orphans.
+      await Promise.allSettled(
+        uploadedStoragePaths.map((storagePath) => photoAssetStorage.remove(storagePath))
+      );
+      throw error;
     }
 
     if (importedCount === 0 && !shouldRegroupExistingLoose) {
@@ -348,12 +359,29 @@ async function importLooseAndGroupedFiles(
       };
     }
 
-    await studioSessionRepository.attachPhotoAssets({
-      sessionId: currentSession.id,
-      photoAssets: existingPhotoAssets,
-    });
+    try {
+      await studioSessionRepository.attachPhotoAssets({
+        sessionId: currentSession.id,
+        photoAssets: existingPhotoAssets,
+      });
+    } catch (error) {
+      await Promise.allSettled(
+        uploadedStoragePaths.map((storagePath) => photoAssetStorage.remove(storagePath))
+      );
+      throw error;
+    }
 
-    const groupingResult = await runSessionAutoGrouping(
+    // Save fingerprints before grouping. If grouping fails, the next scan must not
+    // import the same files again and add duplicate photos to the session.
+    if (importedCount > 0) {
+      await writeScanState({
+        health: "scanning",
+        lastScanAt: scanStartedAt,
+        processedFingerprints,
+      });
+    }
+
+    const groupingResult = await (dependencies.runGrouping ?? runSessionAutoGrouping)(
       currentSession.id,
       importedPhotoAssetIds,
       {

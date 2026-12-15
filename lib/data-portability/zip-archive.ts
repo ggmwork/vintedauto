@@ -5,6 +5,9 @@ export interface ZipArchiveEntry {
   data: Buffer;
 }
 
+export const DEFAULT_MAX_ZIP_ENTRY_BYTES = 256 * 1024 * 1024;
+export const DEFAULT_MAX_ZIP_TOTAL_BYTES = 1024 * 1024 * 1024;
+
 const crcTable = new Uint32Array(256);
 
 for (let index = 0; index < 256; index += 1) {
@@ -144,46 +147,76 @@ function findEndOfCentralDirectory(buffer: Buffer) {
   throw new Error("Archive is not a readable ZIP file.");
 }
 
-export function readZipEntries(buffer: Buffer) {
+export function readZipEntries(
+  buffer: Buffer,
+  options: { maxEntryBytes?: number; maxTotalBytes?: number } = {}
+) {
+  const maxEntryBytes = options.maxEntryBytes ?? DEFAULT_MAX_ZIP_ENTRY_BYTES;
+  const maxTotalBytes = options.maxTotalBytes ?? DEFAULT_MAX_ZIP_TOTAL_BYTES;
   const endOffset = findEndOfCentralDirectory(buffer);
   const entryCount = readUInt16(buffer, endOffset + 10);
   const centralDirectoryOffset = readUInt32(buffer, endOffset + 16);
   const entries = new Map<string, Buffer>();
   let cursor = centralDirectoryOffset;
+  let totalBytes = 0;
 
   for (let index = 0; index < entryCount; index += 1) {
-    if (readUInt32(buffer, cursor) !== 0x02014b50) {
+    if (cursor + 46 > buffer.length || readUInt32(buffer, cursor) !== 0x02014b50) {
       throw new Error("Archive central directory is invalid.");
     }
 
     const method = readUInt16(buffer, cursor + 10);
+    const expectedCrc = readUInt32(buffer, cursor + 16);
     const compressedSize = readUInt32(buffer, cursor + 20);
     const uncompressedSize = readUInt32(buffer, cursor + 24);
     const nameLength = readUInt16(buffer, cursor + 28);
     const extraLength = readUInt16(buffer, cursor + 30);
     const commentLength = readUInt16(buffer, cursor + 32);
     const localHeaderOffset = readUInt32(buffer, cursor + 42);
+
+    if (cursor + 46 + nameLength > buffer.length) {
+      throw new Error("Archive central directory is truncated.");
+    }
+
     const name = normalizeZipPath(
       buffer.toString("utf8", cursor + 46, cursor + 46 + nameLength)
     );
 
-    if (readUInt32(buffer, localHeaderOffset) !== 0x04034b50) {
+    if (localHeaderOffset + 30 > buffer.length || readUInt32(buffer, localHeaderOffset) !== 0x04034b50) {
       throw new Error(`Archive local header is invalid for ${name}.`);
+    }
+
+    if (uncompressedSize > maxEntryBytes) {
+      throw new Error(`ZIP entry is too large: ${name}.`);
     }
 
     const localNameLength = readUInt16(buffer, localHeaderOffset + 26);
     const localExtraLength = readUInt16(buffer, localHeaderOffset + 28);
     const dataOffset = localHeaderOffset + 30 + localNameLength + localExtraLength;
+
+    if (dataOffset + compressedSize > buffer.length) {
+      throw new Error(`ZIP entry data is truncated for ${name}.`);
+    }
+
     const compressedData = buffer.subarray(
       dataOffset,
       dataOffset + compressedSize
     );
-    const data =
-      method === 0
-        ? Buffer.from(compressedData)
-        : method === 8
-          ? inflateRawSync(compressedData)
-          : null;
+    let data: Buffer | null;
+
+    if (method === 0) {
+      data = Buffer.from(compressedData);
+    } else if (method === 8) {
+      try {
+        data = inflateRawSync(compressedData, {
+          maxOutputLength: Math.max(uncompressedSize, 1),
+        });
+      } catch {
+        throw new Error(`ZIP entry could not be decompressed: ${name}.`);
+      }
+    } else {
+      data = null;
+    }
 
     if (!data) {
       throw new Error(`Unsupported ZIP compression method ${method} for ${name}.`);
@@ -191,6 +224,16 @@ export function readZipEntries(buffer: Buffer) {
 
     if (data.length !== uncompressedSize) {
       throw new Error(`ZIP entry size mismatch for ${name}.`);
+    }
+
+    if (crc32(data) !== expectedCrc) {
+      throw new Error(`ZIP entry checksum mismatch for ${name}.`);
+    }
+
+    totalBytes += data.length;
+
+    if (totalBytes > maxTotalBytes) {
+      throw new Error("ZIP archive expands beyond the allowed size.");
     }
 
     entries.set(name, data);

@@ -398,6 +398,37 @@ export function validateDatabaseArchive(buffer: Buffer): DatabaseImportValidatio
       }
 
       manifest = parsed;
+
+      if (!Array.isArray(parsed.files) || parsed.files.some((file) =>
+        !file || typeof file.path !== "string" || typeof file.sha256 !== "string")) {
+        errors.push("Archive export manifest is missing a valid file list.");
+      } else {
+        const listedPaths = new Map<string, string>();
+
+        for (const file of parsed.files) {
+          const expected = file.sha256.toLowerCase();
+
+          if (listedPaths.has(file.path)) {
+            errors.push(`Archive manifest lists ${file.path} more than once.`);
+            continue;
+          }
+
+          listedPaths.set(file.path, expected);
+          const entry = entries.get(file.path);
+
+          if (!entry) {
+            errors.push(`Archive is missing listed file: ${file.path}.`);
+          } else if (sha256(entry) !== expected) {
+            errors.push(`Archive file checksum mismatch: ${file.path}.`);
+          }
+        }
+
+        for (const entryPath of entries.keys()) {
+          if (entryPath !== "export-manifest.json" && !listedPaths.has(entryPath)) {
+            errors.push(`Archive contains an unlisted file: ${entryPath}.`);
+          }
+        }
+      }
     } catch {
       errors.push("Archive export manifest is invalid JSON.");
     }

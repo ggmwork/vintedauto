@@ -609,9 +609,14 @@ test("folder-first Inbox imports groups, creates Stock once and fills the author
   assert.equal((await notVisible.json()).draft.pending, true);
   assert.equal(creates.length, 1);
   hideStockPages = false;
-  const recovered = await inbox({ action: "save", itemId: first.id, draftId: generated.id });
+  const recovered = await inbox({
+    action: "save", itemId: first.id, draftId: generated.id,
+    title: "Recovered title", description: "Recovered description",
+  });
   assert.equal(recovered.status, 200);
   assert.equal((await recovered.json()).draft.pageId, eligible);
+  assert.equal((await draftRepository.getById(generated.id))?.title, "Recovered title");
+  assert.equal((await draftRepository.getById(generated.id))?.description, "Recovered description");
   assert.equal((await inbox(confirmed)).status, 200);
   assert.equal(creates.length, 1);
 

@@ -162,6 +162,33 @@ describe("database portability", () => {
     assert.match(validation.errors.join(" "), /Missing draft image asset/);
   });
 
+  it("rejects archives with a tampered file checksum", async () => {
+    const root = await createPortableFixture();
+    const archive = await buildDatabaseExportArchive({ databaseRoot: root });
+    const entries = readZipEntries(archive.bytes);
+    const zipEntries = Array.from(entries, ([entryPath, data]) => ({
+      path: entryPath,
+      data: entryPath === "data/drafts.json" ? Buffer.from(JSON.stringify({ drafts: [] })) : data,
+    }));
+    const validation = validateDatabaseArchive(createStoreOnlyZip(zipEntries));
+
+    assert.equal(validation.ok, false);
+    assert.match(validation.errors.join(" "), /checksum mismatch: data\/drafts\.json/);
+  });
+
+  it("rejects archives with unlisted files", async () => {
+    const root = await createPortableFixture();
+    const archive = await buildDatabaseExportArchive({ databaseRoot: root });
+    const entries = readZipEntries(archive.bytes);
+    const validation = validateDatabaseArchive(createStoreOnlyZip([
+      ...Array.from(entries, ([entryPath, data]) => ({ path: entryPath, data })),
+      { path: "data/extra.json", data: Buffer.from("{}") },
+    ]));
+
+    assert.equal(validation.ok, false);
+    assert.match(validation.errors.join(" "), /unlisted file: data\/extra\.json/);
+  });
+
   it("writes a readable ZIP archive", async () => {
     const zip = createStoreOnlyZip([
       { path: "folder/file.txt", data: Buffer.from("hello") },
@@ -169,5 +196,24 @@ describe("database portability", () => {
     const entries = readZipEntries(zip);
 
     assert.equal((entries.get("folder/file.txt") ?? Buffer.alloc(0)).toString(), "hello");
+  });
+
+  it("rejects a ZIP entry with a bad checksum", () => {
+    const zip = createStoreOnlyZip([
+      { path: "folder/file.txt", data: Buffer.from("hello") },
+    ]);
+    const dataOffset = 30 + zip.readUInt16LE(26);
+    const damaged = Buffer.from(zip);
+    damaged[dataOffset] ^= 0xff;
+
+    assert.throws(() => readZipEntries(damaged), /checksum mismatch/);
+  });
+
+  it("rejects ZIP entries above the size limit", () => {
+    const zip = createStoreOnlyZip([
+      { path: "folder/file.txt", data: Buffer.from("hello") },
+    ]);
+
+    assert.throws(() => readZipEntries(zip, { maxEntryBytes: 4 }), /too large/);
   });
 });

@@ -29,6 +29,37 @@ interface CreateListingGenerationJobResult {
 }
 
 const MAX_STORED_JOBS = 100;
+// A running job that is older than this was interrupted by a restart or a crash.
+export const STALE_LISTING_GENERATION_JOB_MS = 30 * 60 * 1000;
+const STALE_JOB_ERROR = "Generation stopped before it finished. Start it again.";
+
+export function expireStaleListingGenerationJobs(
+  jobs: ListingGenerationJob[],
+  now = Date.now()
+): ListingGenerationJob[] {
+  return jobs.map((job) => {
+    if (job.status !== "running") {
+      return job;
+    }
+
+    const updatedAt = new Date(job.updatedAt).getTime();
+
+    if (Number.isFinite(updatedAt) && now - updatedAt < STALE_LISTING_GENERATION_JOB_MS) {
+      return job;
+    }
+
+    const finishedAt = new Date(now).toISOString();
+
+    return {
+      ...job,
+      status: "failed",
+      message: "Listing generation failed.",
+      error: STALE_JOB_ERROR,
+      updatedAt: finishedAt,
+      finishedAt,
+    };
+  });
+}
 
 function getJobsFilePath() {
   return getDatabasePath("listing-generation-jobs.json");
@@ -103,9 +134,11 @@ function normalizeStore(value: unknown): ListingGenerationJobStore {
 
   return {
     jobs: Array.isArray(candidate.jobs)
-      ? candidate.jobs
-          .map(normalizeListingGenerationJob)
-          .filter((job): job is ListingGenerationJob => Boolean(job))
+      ? expireStaleListingGenerationJobs(
+          candidate.jobs
+            .map(normalizeListingGenerationJob)
+            .filter((job): job is ListingGenerationJob => Boolean(job))
+        )
       : [],
   };
 }

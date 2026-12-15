@@ -15,6 +15,10 @@ This document lists the bugs found in the code review, the fixes made, and the c
 | 4 | A pending listing save could stay blocked forever | Fixed |
 | 5 | A late storage error could overwrite a successful fill result | Fixed |
 | 6 | Extension UI browser test failed once at the side panel | Not a product bug; test is flaky |
+| 7 | A stale running generation job blocks the item forever | Fixed (second review) |
+| 8 | Watcher can import the same photos twice | Fixed (second review) |
+| 9 | Backup import does not check file hashes or ZIP size | Fixed (second review) |
+| 10 | Check Stock save throws away edited title and description | Fixed (second review) |
 
 ## 2. Bugs and fixes
 
@@ -78,6 +82,51 @@ This document lists the bugs found in the code review, the fixes made, and the c
 - **Observation:** The first run failed at the side panel step with `Missing UI target [role=option] Browser UI listing`. The option existed, then disappeared or had zero size at click time. The failure screenshot showed the panel rendered correctly.
 - **Follow-up:** The test passed on the next two runs, including after the fixes. This is test timing. No product change was made for it.
 
+## 2b. Second review — additional bugs fixed
+
+### Bug 7 — A stale running generation job blocks the item forever
+
+- **Where:** `lib/listing-generation-jobs.ts`
+- **Cause:** Jobs are saved as `running`. They become `done` or `failed` only in the same request. If the server stops or restarts during a generation, the job stays `running`. `findActiveListingGenerationJob` then finds that old job, so the item or draft cannot start a new generation.
+- **Fix:** `expireStaleListingGenerationJobs` marks any `running` job older than 30 minutes as `failed` with the error "Generation stopped before it finished. Start it again." This runs when the job store is read or changed. Fresh running jobs are kept.
+- **Verification:** New tests in `tests/listing-generation-jobs.test.ts`:
+  - a stale running job becomes failed, and a fresh running job stays running;
+  - a stale job in the store does not count as active, and a new job can be created.
+
+### Bug 8 — Watcher can import the same photos twice
+
+- **Where:** `lib/watcher/inbox-watcher.ts`, `importLooseAndGroupedFiles`
+- **Cause:** New files were uploaded to disk first. The processed fingerprints were saved to the watcher state only at the end, after grouping. If grouping or the save failed, the next scan saw the same files as new and imported them again. Uploaded files could also stay on disk with no record.
+- **Fix:**
+  - Save the processed fingerprints right after `attachPhotoAssets`, before grouping. A failed grouping no longer causes a second import.
+  - Remove uploaded photo files when the upload loop or `attachPhotoAssets` fails.
+- **Verification:** New test in `tests/inbox-watcher-import.test.ts`: a scan with a failing grouping step rejects, saves the fingerprints, and keeps one photo asset. A second scan imports 0 files and still has one photo asset.
+
+### Bug 9 — Backup import does not check file hashes, ZIP checksums or size
+
+- **Where:** `lib/data-portability/database-archive.ts`, `lib/data-portability/zip-archive.ts`
+- **Cause:** The export writes a SHA-256 hash for each file, but import never compared the hashes. `readZipEntries` did not check the CRC32 of ZIP entries and had no limit on unpacked size.
+- **Fix:**
+  - `validateDatabaseArchive` now checks each file in `export-manifest.json` against its SHA-256 hash. It also reports a missing file, a duplicate file entry, an invalid file list, and files in the archive that are not in the manifest.
+  - `readZipEntries` now checks the CRC32 of every entry. It also rejects entries above the size limit (default 256 MB per entry, 1 GB total), with options to set smaller limits.
+- **Verification:** New tests in `tests/database-portability.test.ts`:
+  - an archive with changed file content fails with a checksum mismatch;
+  - an archive with an extra file fails as unlisted;
+  - a ZIP entry with a flipped byte fails the CRC32 check;
+  - an entry above `maxEntryBytes` is rejected.
+
+### Bug 10 — Check Stock save throws away edited title and description
+
+- **Where:** `app/api/vinted/inbox-stock/route.ts`, `save()`
+- **Cause:** When a pending Stock attempt existed, `save()` only searched for the created page and linked it. It ignored `title` and `description` in the request.
+- **Fix:** When the page is found, `save()` also applies a submitted `title` and `description` in the same update. It validates them with the same rules as a normal save. If they are absent, the old copy stays.
+- **Verification:** The Inbox pilot test in `tests/notion-stock-pilot.test.ts` now sends a new title and description on the recovery call. It checks that the page is linked and that the saved copy has the new values.
+
+### Open items (not fixed in this pass)
+
+- Watched-folder source file moves use `Promise.all`. A partial move can leave the folders and the database out of sync.
+- `extension/studio-notion.js` `findManaged` can throw a type error if a Notion code block holds JSON `null`.
+
 ## 3. Files changed
 
 - `lib/ai/listing-generation-shared.ts`
@@ -93,6 +142,14 @@ This document lists the bugs found in the code review, the fixes made, and the c
 - `extension/ui/src/views/SidePanel.tsx`
 - `extension/ui/src/views/Workspace.tsx`
 - `app/api/vinted/inbox-stock/route.ts`
+- `lib/listing-generation-jobs.ts`
+- `lib/watcher/inbox-watcher.ts`
+- `lib/data-portability/zip-archive.ts`
+- `lib/data-portability/database-archive.ts`
+- `tests/listing-generation-jobs.test.ts`
+- `tests/database-portability.test.ts`
+- `tests/inbox-watcher-import.test.ts`
+- `tests/notion-stock-pilot.test.ts`
 - `docs/bug-review-and-fixes-2026-12-15.md` (this file)
 
 The extension UI bundle in `extension/ui/dist` was rebuilt.
@@ -101,7 +158,7 @@ The extension UI bundle in `extension/ui/dist` was rebuilt.
 
 | Check | Result |
 |-------|--------|
-| `pnpm test` | Pass — 81 tests, 81 pass, 0 fail |
+| `pnpm test` | Pass — 88 tests, 88 pass, 0 fail (after second review fixes) |
 | `npx eslint .` | Pass |
 | `pnpm typecheck` | Pass |
 | Extension UI `tsc --noEmit` | Pass |
@@ -122,3 +179,5 @@ The extension UI bundle in `extension/ui/dist` was rebuilt.
 - Discarding an inbox pending save does not check Notion. If the create request did reach Notion, an orphaned Notion page can stay in `Preparar`. The button label tells the user to check Notion first. If the page exists, the user can find it by its marker or product name.
 - The new side panel button assumes `SalesStudioNotion.discardPending` exists in the loaded `studio-notion.js`. Reload the unpacked extension after updating.
 - The fixes and this document are committed locally on the current branch. Nothing was pushed.
+- A real generation that runs longer than 30 minutes is treated as stale. It is marked failed and a new job can start while the old one is still running. Provider timeouts should stop most runs before 30 minutes.
+- The new archive file list check means older hand-made archives without `export-manifest.json` `files` are rejected on import. Exports made by this app include the list.
