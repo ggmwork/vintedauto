@@ -555,12 +555,16 @@ export function SaveStatus() {
           {pendingProduct?.pending?.stage === "metadata" ? "Check product save" : "Check saved listing"}
         </Button>
         {pendingProduct?.pending?.stage === "metadata" ? <Button size="sm" variant="ghost" onClick={() => dispatch({ type: "conflict:reload" })}>Use current Notion values</Button> : null}
-        <Button size="sm" variant="ghost" onClick={() => dispatch({ type: "save:discard" })}>
-          Discard pending save
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          Use Discard only after you check Notion and see that no page or listing was saved. Then save again to retry.
-        </p>
+        {pendingProduct?.pending?.stage !== "metadata" ? (
+          <>
+            <Button size="sm" variant="ghost" onClick={() => dispatch({ type: "save:discard" })}>
+              Discard pending save
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Use Discard only after you check Notion and see that no page or listing was saved. Then save again to retry.
+            </p>
+          </>
+        ) : null}
       </div>
     );
   }

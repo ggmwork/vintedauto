@@ -8,7 +8,10 @@ import { studioSessionRepository } from "@/lib/intake";
 import {
   importLooseAndGroupedFiles,
 } from "@/lib/watcher/inbox-watcher";
-import { updateInboxWatcherState } from "@/lib/watcher/local-inbox-watcher-store";
+import {
+  readInboxWatcherState,
+  updateInboxWatcherState,
+} from "@/lib/watcher/local-inbox-watcher-store";
 
 describe("inbox watcher import", () => {
   it("saves fingerprints before grouping so a grouping error does not import files twice", async () => {
@@ -40,6 +43,7 @@ describe("inbox watcher import", () => {
       assert(summary);
       const afterFailure = await studioSessionRepository.getById(summary.id);
       assert.equal(afterFailure?.photoAssets.length, 1);
+      assert.equal((await readInboxWatcherState()).importedFileCount, 1);
 
       const second = await importLooseAndGroupedFiles(folder, undefined, { runGrouping: failingGrouping });
       const afterSecondScan = await studioSessionRepository.getById(summary.id);

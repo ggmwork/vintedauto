@@ -609,6 +609,10 @@ test("folder-first Inbox imports groups, creates Stock once and fills the author
   assert.equal((await notVisible.json()).draft.pending, true);
   assert.equal(creates.length, 1);
   hideStockPages = false;
+  const invalidRecovery = await inbox({ action: "save", itemId: first.id, draftId: generated.id, title: " " });
+  assert.equal(invalidRecovery.status, 400);
+  assert.match((await invalidRecovery.json()).error, /Vinted title/);
+  assert.equal((await draftRepository.getById(generated.id))?.notionStockPageId, undefined);
   const recovered = await inbox({
     action: "save", itemId: first.id, draftId: generated.id,
     title: "Recovered title", description: "Recovered description",

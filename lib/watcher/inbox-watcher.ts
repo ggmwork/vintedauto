@@ -377,6 +377,7 @@ export async function importLooseAndGroupedFiles(
       await writeScanState({
         health: "scanning",
         lastScanAt: scanStartedAt,
+        importedFileCountDelta: importedCount,
         processedFingerprints,
       });
     }
@@ -407,7 +408,6 @@ export async function importLooseAndGroupedFiles(
         regroupedExistingLoose,
       }),
       lastError: null,
-      importedFileCountDelta: importedCount,
       processedFingerprints,
       lastEventAt: importedCount > 0 ? lastImportAt : undefined,
     });

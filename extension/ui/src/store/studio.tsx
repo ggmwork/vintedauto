@@ -261,7 +261,7 @@ function useStudioState(mode: "workspace" | "panel") {
         if (metadataOnly && product.pageId) await SalesStudioNotion.recoverMetadata(product.pageId);
         else if (product.draftId) {
           const recovered = await SalesStudioNotion.recover(product.draftId);
-          clearedWithoutSaving = !recovered?.pending && !(recovered?.saved && recovered.saved.revision === recovered.revision);
+          clearedWithoutSaving = recovered.saved?.revision !== recovered.revision;
           if (recovered.pageId) {
             selectedId = recovered.pageId;
             await SalesStudioStore.write("operations", { id: "listing:" + recovered.pageId, draftId: recovered.id });
@@ -289,9 +289,9 @@ function useStudioState(mode: "workspace" | "panel") {
     if (action.type === "save:discard") {
       void task("Discarding pending save…", async () => {
         const product = current.products.find((entry) => entry.id === current.selectedId);
-        if (!product) return;
-        if (product.pending?.stage === "metadata" && product.pageId) await SalesStudioNotion.acceptMetadata(product.pageId);
-        else if (product.draftId) await SalesStudioNotion.discardPending(product.draftId);
+        // Product-field pending saves use "Use current Notion values" in the workspace.
+        if (!product?.pending || product.pending.stage === "metadata" || !product.draftId) return;
+        await SalesStudioNotion.discardPending(product.draftId);
         await clearForm(product.id);
         await reload(product.id, false);
         setState((value) => ({ ...value, saveState: "idle", saveMessage: "Pending save discarded. Save again to retry." }));
@@ -365,11 +365,6 @@ function useStudioState(mode: "workspace" | "panel") {
       const previousForm = edits.current.find((entry) => entry.form?.productId === target.pageId)?.form;
       const form = {
         ...formFrom(product),
-        name: target.name,
-        categoryId: target.categoryId || "",
-        quantity: target.quantity === null ? "" : String(target.quantity),
-        price: target.price === null ? "" : String(target.price),
-        notes: target.notes,
         ...(previousForm ? {
           name: previousForm.name,
           title: previousForm.title,
@@ -378,7 +373,13 @@ function useStudioState(mode: "workspace" | "panel") {
           categoryId: previousForm.categoryId,
           price: previousForm.price,
           notes: previousForm.notes,
-        } : {}),
+        } : {
+          name: target.name,
+          categoryId: target.categoryId || "",
+          quantity: target.quantity === null ? "" : String(target.quantity),
+          price: target.price === null ? "" : String(target.price),
+          notes: target.notes,
+        }),
         destination: { mode: "existing" as const, pageId: target.pageId },
       };
       await persistForm(form, product);
