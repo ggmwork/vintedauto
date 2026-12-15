@@ -9,11 +9,17 @@ import type { GenerationResult } from "@/types/generation";
 import type { PriceSuggestion } from "@/types/pricing";
 
 export interface CreateDraftInput {
+  notionStockPageId?: string;
+  inboxStockItemId?: string;
   status?: DraftStatus;
   metadata?: Partial<DraftMetadata>;
 }
 
 export interface UpdateDraftInput {
+  inboxStockItemId?: string;
+  inboxStockAdopted?: boolean;
+  notionStockPageId?: string;
+  notionStockAttempt?: Draft["notionStockAttempt"];
   status?: DraftStatus;
   title?: string | null;
   description?: string | null;

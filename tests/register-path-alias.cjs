@@ -10,6 +10,16 @@ Module._resolveFilename = function resolvePathAlias(
   isMain,
   options
 ) {
+  if (request === "server-only") {
+    return originalResolveFilename.call(
+      this,
+      "next/dist/compiled/server-only/empty",
+      parent,
+      isMain,
+      options
+    );
+  }
+
   if (typeof request === "string" && request.startsWith("@/")) {
     return originalResolveFilename.call(
       this,

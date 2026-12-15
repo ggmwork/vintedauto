@@ -56,8 +56,20 @@ export interface DraftVintedHandoffState {
   lastResult: VintedFillResultPayload | null;
 }
 
+export interface NotionStockAttempt {
+  sourceId: string;
+  product: string;
+  categoryId: string | null;
+  quantity: number | null;
+  notes: string;
+}
+
 export interface Draft {
   id: string;
+  notionStockPageId?: string;
+  inboxStockItemId?: string;
+  inboxStockAdopted?: boolean;
+  notionStockAttempt?: NotionStockAttempt | null;
   status: DraftStatus;
   title: string | null;
   description: string | null;

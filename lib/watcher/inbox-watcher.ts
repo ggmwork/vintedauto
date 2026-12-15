@@ -193,12 +193,13 @@ async function importLooseAndGroupedFiles(
     forceRegroupExistingLoose?: boolean;
     useVisualDescriptors?: boolean;
     clusterLoosePhotos?: boolean;
+    respectPause?: boolean;
   }
 ) {
   const watcherState = await readInboxWatcherState();
   const runtime = getRuntimeState();
 
-  if (runtime.scanning) {
+  if (runtime.scanning || (options?.respectPause && !watcherState.config.enabled)) {
     return {
       importedCount: 0,
       sessionId: null as string | null,
@@ -589,11 +590,13 @@ export async function updateInboxWatcherConfig(input: {
   return nextState;
 }
 
-export async function scanInboxWatcherNow() {
+export async function scanInboxWatcherNow(options?: { respectPause?: boolean }) {
   const watcherState = await readInboxWatcherState();
 
-  await ensureFolderExists(watcherState.config.folderPath);
-  const result = await importLooseAndGroupedFiles(watcherState.config.folderPath);
+  if (!options?.respectPause || watcherState.config.enabled) {
+    await ensureFolderExists(watcherState.config.folderPath);
+  }
+  const result = await importLooseAndGroupedFiles(watcherState.config.folderPath, options);
 
   return result;
 }

@@ -70,6 +70,10 @@ function createDefaultVintedHandoffState(
 function toDraftSummary(draft: DraftDetail): Draft {
   return {
     id: draft.id,
+    notionStockPageId: draft.notionStockPageId,
+    inboxStockItemId: draft.inboxStockItemId,
+    inboxStockAdopted: draft.inboxStockAdopted,
+    notionStockAttempt: draft.notionStockAttempt,
     status: draft.status,
     title: draft.title,
     description: draft.description,
@@ -383,6 +387,7 @@ function normalizeGenerationInfo(
 
 function normalizeDraftDetail(value: unknown): DraftDetail {
   const candidate = (value && typeof value === "object" ? value : {}) as Partial<DraftDetail>;
+  const attempt = candidate.notionStockAttempt;
   const metadata = createDefaultMetadata(
     candidate.metadata && typeof candidate.metadata === "object"
       ? candidate.metadata
@@ -398,6 +403,16 @@ function normalizeDraftDetail(value: unknown): DraftDetail {
 
   const normalizedDraft: DraftDetail = {
     id: typeof candidate.id === "string" ? candidate.id : randomUUID(),
+    notionStockPageId:
+      typeof candidate.notionStockPageId === "string"
+        ? candidate.notionStockPageId
+        : undefined,
+    inboxStockItemId: typeof candidate.inboxStockItemId === "string" ? candidate.inboxStockItemId : undefined,
+    inboxStockAdopted: candidate.inboxStockAdopted === true ? true : undefined,
+    notionStockAttempt:
+      attempt && typeof attempt.sourceId === "string" && typeof attempt.product === "string"
+        ? attempt
+        : undefined,
     status:
       candidate.status === "draft" ||
       candidate.status === "ready" ||
@@ -649,6 +664,11 @@ function applyDraftUpdate(
 
   return {
     ...draft,
+    inboxStockItemId: update.inboxStockItemId ?? draft.inboxStockItemId,
+    inboxStockAdopted: update.inboxStockAdopted ?? draft.inboxStockAdopted,
+    notionStockPageId: update.notionStockPageId ?? draft.notionStockPageId,
+    notionStockAttempt:
+      update.notionStockAttempt === undefined ? draft.notionStockAttempt : update.notionStockAttempt,
     status: update.status ?? draft.status,
     title: update.title === undefined ? draft.title : update.title,
     description:
@@ -704,6 +724,8 @@ class LocalDraftRepository implements DraftRepository {
 
     const draft: DraftDetail = {
       id: randomUUID(),
+      notionStockPageId: input.notionStockPageId,
+      inboxStockItemId: input.inboxStockItemId,
       status: input.status ?? "draft",
       title: null,
       description: null,
@@ -720,11 +742,24 @@ class LocalDraftRepository implements DraftRepository {
       images: [],
     };
 
-    await mutateDraftStore((store) => ({
-      drafts: [draft, ...store.drafts],
-    }));
+    let selectedDraft = draft;
+    await mutateDraftStore((store) => {
+      if (input.notionStockPageId || input.inboxStockItemId) {
+        const existing = store.drafts.find(
+          (entry) =>
+            (input.notionStockPageId && entry.notionStockPageId === input.notionStockPageId) ||
+            (input.inboxStockItemId && entry.inboxStockItemId === input.inboxStockItemId)
+        );
+        if (existing) {
+          selectedDraft = existing;
+          return store;
+        }
+      }
 
-    return toDraftSummary(draft);
+      return { drafts: [draft, ...store.drafts] };
+    });
+
+    return toDraftSummary(selectedDraft);
   }
 
   async update(id: string, input: UpdateDraftInput): Promise<Draft> {

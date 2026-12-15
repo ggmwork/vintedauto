@@ -1,0 +1,28 @@
+{
+  "checkedAt": "2026-11-22T12:17:45.020Z",
+  "viewportWidths": [
+    1440,
+    1280,
+    768,
+    390,
+    360
+  ],
+  "results": [
+    "Search, status/category filters, clear filters and no-results state",
+    "Unsaved-change decisions, snapshot-safe save and per-product destination",
+    "Full editor, ordered-photo save and reopening persisted demo work",
+    "Failed save retains values and one-shot retry succeeds",
+    "Pending-save confirmation preserves one product",
+    "Metadata-only editing works without listing photos",
+    "Stale-edit recovery retains the working form",
+    "Empty inventory and connection-error scenarios",
+    "Saved-token/forget simulation and explicit folder repair",
+    "Archive visibility preserves explicit photo selection",
+    "Explicit photo selection creates one local item with its own new destination",
+    "Explicit linking uses the selected Notion item without a duplicate card",
+    "390/768 layouts, detail-sheet keyboard focus and close",
+    "360px side panel, explicit tab readiness and one-shot simulated fill",
+    "Interrupted fill requires acknowledgement before a successful retry"
+  ],
+  "browserExceptions": []
+}

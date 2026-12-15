@@ -184,17 +184,6 @@ export function resolveLocalCliCommand(input: ResolveLocalCliCommandInput) {
   const fileExists = input.fileExists ?? existsSync;
 
   if (input.executable === "codex" && platform === "win32") {
-    for (const codexBinary of getCodexNativeBinaryCandidates(env)) {
-      if (!fileExists(codexBinary)) {
-        continue;
-      }
-
-      return {
-        executable: codexBinary,
-        args: input.args,
-      };
-    }
-
     for (const npmCodexLauncher of getCodexNpmLauncherCandidates(env)) {
       if (!fileExists(npmCodexLauncher)) {
         continue;
@@ -203,6 +192,17 @@ export function resolveLocalCliCommand(input: ResolveLocalCliCommandInput) {
       return {
         executable: input.nodePath ?? process.execPath,
         args: [npmCodexLauncher, ...input.args],
+      };
+    }
+
+    for (const codexBinary of getCodexNativeBinaryCandidates(env)) {
+      if (!fileExists(codexBinary)) {
+        continue;
+      }
+
+      return {
+        executable: codexBinary,
+        args: input.args,
       };
     }
   }

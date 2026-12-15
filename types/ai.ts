@@ -2,6 +2,7 @@ import type { DraftMetadata } from "@/types/draft";
 import type { PriceSuggestion } from "@/types/pricing";
 
 export type AiProvider = "ollama" | "openai" | "anthropic" | "local-cli";
+export type OpenAiApiMode = "responses" | "chat-completions";
 export type LocalCliEngine = "codex" | "claude";
 export type AiTask = "listing" | "grouping";
 export type AiRouterMode = "manual" | "fallback";

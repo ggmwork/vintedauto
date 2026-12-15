@@ -131,8 +131,9 @@ function validatePayload(payload, options) {
   }
 
   if (
-    payload?.listing?.price?.amount === null ||
-    payload?.listing?.price?.amount === undefined
+    payload?.handoff?.scope !== "photos-and-copy" &&
+    (payload?.listing?.price?.amount === null ||
+      payload?.listing?.price?.amount === undefined)
   ) {
     missing.push("price");
   }
@@ -481,6 +482,12 @@ async function fillPageFieldsFromPayload(payload) {
     adapter.resolveField("description"),
     payload.listing.description
   );
+  if (payload.handoff.scope === "photos-and-copy") {
+    skipFieldByRequest(result, "price");
+    skipFieldByRequest(result, "category");
+    return finalizeResult(result);
+  }
+
   skipFieldByRequest(result, "price", adapter.resolveField("price"));
   await fillChoiceField(
     result,

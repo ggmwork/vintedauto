@@ -103,6 +103,7 @@ export interface VintedListingPayload {
     accountLabel: string | null;
   };
   handoff: {
+    scope?: "photos-and-copy";
     ready: boolean;
     missingFields: string[];
     manualSubmitRequired: true;

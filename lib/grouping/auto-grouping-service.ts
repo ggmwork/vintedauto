@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { getPhotoDescriptorService } from "@/lib/ai";
+import { draftRepository } from "@/lib/drafts";
 import { photoAssetStorage, studioSessionRepository } from "@/lib/intake";
 import { createStockItemName } from "@/lib/intake/stock-item-names";
 import { buildFallbackDescriptor } from "@/lib/grouping/photo-descriptor-service";
@@ -86,7 +87,12 @@ function getPhotoAsset(session: StudioSessionDetail, photoAssetId: string) {
   return photoAsset;
 }
 
-function findReusableStockItem(session: StudioSessionDetail, clusterName: string | null) {
+function findReusableStockItem(
+  session: StudioSessionDetail,
+  clusterName: string | null,
+  watchedFolder: string | undefined,
+  draftedGroups: ReadonlySet<string> | undefined
+) {
   if (!clusterName) {
     return null;
   }
@@ -95,7 +101,11 @@ function findReusableStockItem(session: StudioSessionDetail, clusterName: string
     session.stockItems.find(
       (stockItem) =>
         stockItem.name.toLowerCase() === clusterName.toLowerCase() &&
-        stockItem.draftId === null
+        stockItem.draftId === null &&
+        !draftedGroups?.has(stockItem.id) &&
+        (watchedFolder === undefined || session.photoAssets.some(
+          (photo) => photo.stockItemId === stockItem.id && photo.relativePath?.split("/")[0] === watchedFolder
+        ))
     ) ?? null
   );
 }
@@ -437,14 +447,18 @@ function appendClusterHistory(
 function commitClusterToStock(
   session: StudioSessionDetail,
   clusterDraft: LooseClusterDraft,
-  nameOverride?: string | null
+  nameOverride?: string | null,
+  draftedGroups?: ReadonlySet<string>
 ) {
   const now = new Date().toISOString();
   const clusterName = createStockItemName(
     nameOverride,
     session.stockItems.map((stockItem) => stockItem.name)
   );
-  const existingStockItem = findReusableStockItem(session, clusterName);
+  const watchedFolder = draftedGroups
+    ? session.photoAssets.find((photo) => photo.id === clusterDraft.photoAssetIds[0])?.relativePath?.split("/")[0]
+    : undefined;
+  const existingStockItem = findReusableStockItem(session, clusterName, watchedFolder, draftedGroups);
   const stockItemId = existingStockItem?.id ?? randomUUID();
   const linkedCandidateClusterId = clusterDraft.id;
 
@@ -603,9 +617,12 @@ export async function runSessionAutoGrouping(
     : [];
   let autoCommittedCount = 0;
   let reviewClusterCount = 0;
+  const draftedGroups = folderRuleClusters.length && session.intakeConfig.sourceType === "watched-folder"
+    ? new Set((await draftRepository.list()).flatMap((draft) => draft.inboxStockItemId ? [draft.inboxStockItemId] : []))
+    : undefined;
 
   for (const cluster of folderRuleClusters) {
-    nextSession = commitClusterToStock(nextSession, cluster);
+    nextSession = commitClusterToStock(nextSession, cluster, undefined, draftedGroups);
     autoCommittedCount += 1;
   }
 

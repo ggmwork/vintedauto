@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getRecommendedOllamaPreset } from "@/lib/ai/ollama-presets";
-import { readStoredAiSettingsSync } from "@/lib/settings/ai-settings";
+import { normalizeOpenAiApiMode, readStoredAiSettingsSync } from "@/lib/settings/ai-settings";
 import type { AiProvider, AiRouterMode, AiTask, LocalCliEngine } from "@/types/ai";
 
 const defaultLocalPreset = getRecommendedOllamaPreset("balanced-local");
@@ -220,9 +220,14 @@ export function getOpenAiBaseUrl() {
   const stored = readStoredAiSettingsSync();
   return (
     stored.openAiBaseUrl ??
-    process.env.OPENAI_BASE_URL?.trim() ??
-    "https://api.openai.com/v1"
-  );
+    (process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1")
+  ).replace(/\/+$/, "");
+}
+
+export function getOpenAiApiMode() {
+  return readStoredAiSettingsSync().openAiApiMode ??
+    normalizeOpenAiApiMode(process.env.OPENAI_API_MODE?.trim()) ??
+    "responses";
 }
 
 export function getAnthropicBaseUrl() {

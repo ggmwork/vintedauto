@@ -6,8 +6,12 @@ import {
   createVintedExtensionCorsOptionsResponse,
 } from "@/lib/vinted/extension-cors";
 import { createVintedHandoffPayload } from "@/lib/vinted/handoff";
+import { inboxAccessError, inboxAccessStatus, inboxExtensionHeaders, isInboxPilotRequest } from "@/lib/vinted/inbox-extension-auth";
 
-export function OPTIONS() {
+export function OPTIONS(request: Request) {
+  if (new URL(request.url).searchParams.get("scope") === "photos-and-copy") {
+    return new Response(null, { status: 204, headers: inboxExtensionHeaders() });
+  }
   return createVintedExtensionCorsOptionsResponse();
 }
 
@@ -38,9 +42,15 @@ export async function GET(
     );
   }
 
-  const origin = new URL(request.url).origin;
+  const url = new URL(request.url);
+  const inbox = isInboxPilotRequest(request, draft);
+  if (inbox) {
+    const status = inboxAccessStatus(request);
+    if (status !== 200) return inboxAccessError(status);
+  }
   const payload = createVintedHandoffPayload(draft, {
-    origin,
+    origin: url.origin,
+    photosAndCopy: url.searchParams.get("scope") === "photos-and-copy",
   });
 
   return applyVintedExtensionCors(

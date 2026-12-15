@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+/* Sales Studio design tokens — approved black, white and neutral gray.
+   One token set for typography, spacing, colors, borders, focus and status. */
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+  /* surfaces */
+  --color-background: #f7f7f7;
+  --color-foreground: #171717;
+  --color-card: #ffffff;
+  --color-muted: #eeeeee;
+  --color-muted-foreground: #606060;
+  --color-border: #dedede;
+  --color-input: #8a8a8a;
+
+  /* monochrome controls and focus */
+  --color-primary: #171717;
+  --color-primary-hover: #333333;
+  --color-primary-foreground: #ffffff;
+  --color-primary-soft: #eaeaea;
+  --color-ring: #171717;
+
+  --color-secondary: #ededed;
+  --color-secondary-foreground: #202020;
+
+  /* Status is conveyed by icons and labels within the monochrome palette. */
+  --color-success: #272727;
+  --color-success-soft: #efefef;
+  --color-warning: #404040;
+  --color-warning-soft: #f1f1f1;
+  --color-destructive: #171717;
+  --color-destructive-soft: #e8e8e8;
+  --color-pending: #555555;
+
+  /* photo paper behind thumbnails */
+  --color-photo-bg: #eeeeee;
+}
+
+@layer base {
+  html {
+    font-size: 16px;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  /* visible keyboard focus everywhere */
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::placeholder {
+    color: var(--color-muted-foreground);
+  }
+}
+
+/* shared popup treatment */
+.panel-pop {
+  @apply rounded-xl border border-border bg-card p-1 shadow-lg;
+  transform-origin: var(--transform-origin);
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-pop,
+  .sheet-in {
+    transition: none;
+  }
+}
+
+/* compact number/price inputs */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* thin scrollbars for the workspace lists */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-input) transparent;
+}
+
+/* spinner for saving state */
+@keyframes sim-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.studio-spinner {
+  animation: sim-spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+body { margin: 0; }
+@media (max-width: 480px) { [data-base-ui-portal] { overflow-wrap: anywhere; } }

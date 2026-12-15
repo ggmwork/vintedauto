@@ -11,6 +11,7 @@ import {
   getLocalCliEnabled,
   getLocalCliEngine,
   getOllamaBaseUrl,
+  getOpenAiApiMode,
   getOpenAiBaseUrl,
   requireProviderApiKey,
   requireProviderModel,
@@ -118,50 +119,47 @@ async function testOllamaProvider() {
 async function testOpenAiProvider() {
   const apiKey = requireProviderApiKey("openai");
   const taskModels = getModelsUsingProvider("openai");
+  const baseUrl = getOpenAiBaseUrl();
+  const chat = getOpenAiApiMode() === "chat-completions";
+  const checks = taskModels.length > 0 ? taskModels : [{ task: null, model: null }];
 
-  if (taskModels.length === 0) {
-    const response = await fetch(`${getOpenAiBaseUrl()}/models`, {
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-      },
-      signal: AbortSignal.timeout(15_000),
+  for (const { task, model } of checks) {
+    const path = model ? `models/${encodeURIComponent(model)}` : "models";
+    const label = task ? `OpenAI ${task} model` : "OpenAI catalog";
+    const signal = AbortSignal.timeout(15_000);
+    const response = await fetch(`${baseUrl}/${path}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      redirect: "error",
+      signal,
+    }).catch(() => {
+      throw new Error(signal.aborted ? `${label} check timed out.` : "Could not reach the OpenAI API.");
     });
-
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`OpenAI request failed (${response.status}): ${errorText || "unknown error"}`);
+      throw new Error(`${label} check failed (HTTP ${response.status}).`);
     }
 
-    return createResult(
-      "openai",
-      "success",
-      "Connected. No active task is currently using OpenAI."
-    );
-  }
-
-  for (const taskModel of taskModels) {
-    const response = await fetch(
-      `${getOpenAiBaseUrl()}/models/${encodeURIComponent(taskModel.model)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-        },
-        signal: AbortSignal.timeout(15_000),
-      }
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(
-        `OpenAI model check failed for ${taskModel.model} (${response.status}): ${errorText || "unknown error"}`
-      );
+    const payload = await response.json().catch(() => null) as {
+      id?: unknown;
+      data?: unknown;
+      execution_status?: unknown;
+      available?: unknown;
+    } | null;
+    if (model ? typeof payload?.id !== "string" || !payload.id.trim() : !Array.isArray(payload?.data)) {
+      throw new Error(`${label} returned an invalid catalog response.`);
+    }
+    if (chat && model && (
+      payload?.available === false || payload?.execution_status === "needsKey" || payload?.execution_status === "exhausted"
+    )) {
+      throw new Error(`${label} is listed as unavailable by the gateway. Check its enabled models, keys and quota.`);
     }
   }
 
   return createResult(
     "openai",
     "success",
-    `Connected. Ready for ${taskModels.map((entry) => `${entry.task}:${entry.model}`).join(", ")}.`
+    taskModels.length === 0
+      ? "Connected to the model catalog. No active task is using OpenAI."
+      : `Catalog check passed for ${taskModels.map(({ task }) => task).join(" and ")}. Use the vision test to verify image generation.`
   );
 }
 

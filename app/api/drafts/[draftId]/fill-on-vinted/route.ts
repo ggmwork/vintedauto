@@ -19,6 +19,10 @@ export async function GET(
     return new NextResponse("Draft not found.", { status: 404 });
   }
 
+  if ((draft.notionStockPageId || draft.inboxStockItemId) && !draft.inboxStockAdopted) {
+    return new NextResponse("Fill this draft from its queue in the Chrome side panel.", { status: 409 });
+  }
+
   const appOrigin = new URL(request.url).origin;
   const handoff = createVintedHandoffPayload(draft, {
     origin: appOrigin,

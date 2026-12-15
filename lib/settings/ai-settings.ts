@@ -11,6 +11,7 @@ import type {
   AiRouterMode,
   AiVisionTestResult,
   LocalCliEngine,
+  OpenAiApiMode,
 } from "@/types/ai";
 import type { DraftMetadata } from "@/types/draft";
 import type { PriceConfidence, PriceSuggestion } from "@/types/pricing";
@@ -24,6 +25,7 @@ export interface StoredAiSettings {
   listingMaxImages: number | null;
   ollamaBaseUrl: string | null;
   openAiBaseUrl: string | null;
+  openAiApiMode: OpenAiApiMode | null;
   openAiApiKey: string | null;
   anthropicBaseUrl: string | null;
   anthropicApiKey: string | null;
@@ -58,6 +60,10 @@ function normalizeLocalCliEngine(value: unknown): LocalCliEngine | null {
 
 function normalizeRouterMode(value: unknown): AiRouterMode | null {
   return value === "fallback" || value === "manual" ? value : null;
+}
+
+export function normalizeOpenAiApiMode(value: unknown): OpenAiApiMode | null {
+  return value === "responses" || value === "chat-completions" ? value : null;
 }
 
 function normalizeString(value: unknown) {
@@ -165,6 +171,7 @@ function createDefaultStoredAiSettings(): StoredAiSettings {
     listingMaxImages: null,
     ollamaBaseUrl: null,
     openAiBaseUrl: null,
+    openAiApiMode: null,
     openAiApiKey: null,
     anthropicBaseUrl: null,
     anthropicApiKey: null,
@@ -197,6 +204,7 @@ function normalizeStoredAiSettings(value: unknown): StoredAiSettings {
     listingMaxImages: normalizeNumber(candidate.listingMaxImages),
     ollamaBaseUrl: normalizeString(candidate.ollamaBaseUrl),
     openAiBaseUrl: normalizeString(candidate.openAiBaseUrl),
+    openAiApiMode: normalizeOpenAiApiMode(candidate.openAiApiMode),
     openAiApiKey: normalizeString(candidate.openAiApiKey),
     anthropicBaseUrl: normalizeString(candidate.anthropicBaseUrl),
     anthropicApiKey: normalizeString(candidate.anthropicApiKey),

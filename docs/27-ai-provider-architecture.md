@@ -79,7 +79,9 @@ Add later:
 ### Provider credentials
 
 - `OLLAMA_BASE_URL`
+- `OPENAI_BASE_URL`
 - `OPENAI_API_KEY`
+- `OPENAI_API_MODE`
 - `OPENAI_MODEL`
 - `OPENAI_GROUPING_MODEL`
 - `ANTHROPIC_API_KEY`
@@ -124,13 +126,44 @@ Each adapter should:
 
 ### OpenAI
 
-Best implementation:
+The OpenAI provider defaults to the **Responses API** with photo inputs and
+structured JSON output.
 
-- use **Responses API**
-- use **image inputs**
-- use **structured outputs / JSON schema**
+#### FreeLLMAPI
 
-This is the cleanest path for structured listing generation.
+Use **Chat Completions** for photos through FreeLLMAPI. The gateway accepts
+image data URLs on that endpoint. See the [FreeLLMAPI API reference](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/api/01-rest-api.md#vision--image-input).
+
+Add these values to the app’s local server environment and restart the app.
+
+```dotenv
+OPENAI_BASE_URL="http://127.0.0.1:3001/v1"
+OPENAI_API_MODE="chat-completions"
+OPENAI_API_KEY="<FreeLLMAPI unified key>"
+AI_LISTING_PROVIDER="openai"
+AI_LISTING_MODEL="auto"
+AI_GROUPING_PROVIDER="openai"
+AI_GROUPING_MODEL="auto"
+```
+
+Use `auto` with vision enabled in the gateway chain, or replace each model
+value with the exact ID from the gateway’s model catalog. The two tasks can
+use different IDs. Choose routes that accept images and structured JSON.
+Leave the unified key in the server environment or enter it in the app’s
+password field.
+
+Saved AI settings override the corresponding environment values. In
+**Settings → AI**, use **Advanced manual routing** and select **OpenAI** for
+each task you want to route to the gateway. Enter the two model IDs in the
+task fields. In the **OpenAI** card, set the base URL, enter the gateway’s
+unified key and choose **Chat Completions (FreeLLMAPI)**. Save the settings
+before running the OpenAI connection test. **Use environment default** lets
+`OPENAI_API_MODE` control the mode. An unset mode uses `responses`.
+
+Per-task model settings take precedence over the legacy `OPENAI_MODEL`
+and `OPENAI_GROUPING_MODEL` fallbacks. The connection test checks access and
+model catalog entries. Use the separate vision test when you’re ready to
+send photos to a configured model.
 
 ### Anthropic
 

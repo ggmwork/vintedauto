@@ -1,6 +1,10 @@
 /* global chrome, importScripts */
 
 importScripts("handoff-protocol.js");
+importScripts("studio-store.js");
+
+chrome.storage?.local?.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => {});
+chrome.storage?.session?.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => {});
 
 const PROTOCOL = globalThis.VintedAutoProtocol ?? {
   version: "2026-05-03",
@@ -39,6 +43,7 @@ const CONTENT_SCRIPT_MESSAGE_TYPES = {
 
 const MAX_MESSAGE_BASE64_BYTES = 48 * 1024 * 1024;
 const POST_IMAGE_SUGGESTION_DELAY_MS = 2500;
+const tabsFilling = new Set();
 
 const DEFAULT_CONFIG = {
   appOrigin: "http://127.0.0.1:3000",
@@ -140,13 +145,13 @@ function isValidPayload(payload) {
 function buildHandoffUrl(context) {
   return `${normalizeAppOrigin(context.appOrigin)}/api/drafts/${encodeURIComponent(
     context.draftId
-  )}/vinted-handoff`;
+  )}/vinted-handoff${context.pilot ? "?scope=photos-and-copy" : ""}`;
 }
 
 function buildFillResultUrl(context) {
   return `${normalizeAppOrigin(context.appOrigin)}/api/drafts/${encodeURIComponent(
     context.draftId
-  )}/vinted-fill-result`;
+  )}/vinted-fill-result${context.pilot ? "?scope=photos-and-copy" : ""}`;
 }
 
 function buildExtensionStockUrl(appOrigin) {
@@ -192,11 +197,18 @@ function summarizeAppEndpointFailure(response, responseText, label) {
 
 async function fetchJsonWithLoopbackFallback(options) {
   const failures = [];
+  const origins = options.authorization
+    ? [normalizeAppOrigin(options.appOrigin)]
+    : getLoopbackCandidateOrigins(options.appOrigin);
 
-  for (const appOrigin of getLoopbackCandidateOrigins(options.appOrigin)) {
+  for (const appOrigin of origins) {
     try {
       const response = await fetch(options.buildUrl(appOrigin), {
         cache: "no-store",
+        ...(options.authorization ? {
+          headers: { authorization: options.authorization },
+          redirect: "error",
+        } : {}),
       });
       const responseText = await response.text();
 
@@ -428,6 +440,7 @@ async function setLastContext(context) {
   const normalizedContext = {
     draftId: String(context.draftId),
     appOrigin: normalizeAppOrigin(context.appOrigin),
+    ...(context.pilot ? { pilot: true } : {}),
     savedAt: new Date().toISOString(),
   };
 
@@ -475,12 +488,13 @@ async function setLastFillResult(result) {
   });
 }
 
-async function fetchHandoffPayload(context) {
+async function fetchHandoffPayload(context, authorization) {
   return fetchJsonWithLoopbackFallback({
     appOrigin: context.appOrigin,
     buildUrl: (appOrigin) => buildHandoffUrl({ ...context, appOrigin }),
     label: "Vinted handoff",
     validate: isValidPayload,
+    authorization,
   });
 }
 
@@ -558,13 +572,20 @@ async function fetchExtensionStockItems(appOrigin) {
   };
 }
 
-async function prepareImageFiles(payload, context) {
+async function prepareImageFiles(payload, context, authorization) {
   const preparedImages = [];
 
   for (const image of payload.images) {
-    const imageUrl = image.apiUrl || new URL(image.apiPath, context.appOrigin).toString();
+    const imageUrl = authorization
+      ? new URL(image.apiPath, context.appOrigin)
+      : image.apiUrl || new URL(image.apiPath, context.appOrigin).toString();
+    if (authorization) {
+      if (imageUrl.origin !== context.appOrigin) throw new Error("Unexpected Inbox image origin.");
+      imageUrl.searchParams.set("scope", "photos-and-copy");
+    }
     const response = await fetch(imageUrl, {
       cache: "no-store",
+      ...(authorization ? { headers: { authorization }, redirect: "error" } : {}),
     });
 
     if (!response.ok) {
@@ -598,12 +619,14 @@ async function prepareImageFiles(payload, context) {
   return preparedImages;
 }
 
-async function reportFillResult(context, result) {
+async function reportFillResult(context, result, authorization) {
   const response = await fetch(buildFillResultUrl(context), {
     method: "POST",
     headers: {
       "content-type": "application/json",
+      ...(authorization ? { authorization } : {}),
     },
+    ...(authorization ? { redirect: "error" } : {}),
     cache: "no-store",
     body: JSON.stringify(result),
   });
@@ -722,15 +745,126 @@ async function waitForSupportedPage(tabId, timeoutMs = 8000) {
 }
 
 async function fillTabFromContext(tabId, context) {
-  let normalizedContext = await setLastContext(context);
-  const handoff = await fetchHandoffPayload(normalizedContext);
+  if (tabsFilling.has(tabId)) {
+    throw new Error("A fill is already running on this tab. Wait for it to finish and try again.");
+  }
+  tabsFilling.add(tabId);
+  try {
+    return await fillListingTab(tabId, context);
+  } finally {
+    tabsFilling.delete(tabId);
+  }
+}
+
+function isStandaloneSender(sender) {
+  return ["inventory.html", "inventory-legacy.html", "sidepanel.html"].some((path) => sender.url === chrome.runtime.getURL(path));
+}
+
+function isVintedListingUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      /^www\.vinted\.(pt|es|fr|de|it|nl|be)$/.test(url.hostname) &&
+      /^\/items\/new\/?$/.test(url.pathname);
+  } catch { return false; }
+}
+
+async function standaloneFill(message) {
+  const { draftId, revision, tabId } = message;
+  if (typeof draftId !== "string" || !/^[0-9a-f-]{36}$/i.test(draftId) ||
+      !Number.isInteger(revision) || !Number.isInteger(tabId)) {
+    throw new Error("Choose a saved listing and a Vinted new-listing tab.");
+  }
+  if (tabsFilling.has(tabId)) throw new Error("A fill is already running on this tab.");
+  const target = await chrome.tabs.get(tabId);
+  if (!isVintedListingUrl(target.url)) throw new Error("Choose an actual Vinted new-listing tab.");
+  const page = await requestPageState(tabId);
+  if (!page?.supported) throw new Error(page?.reason || "Reload the Vinted new-listing page to load the extension.");
+  if (tabsFilling.has(tabId)) throw new Error("A fill is already running on this tab.");
+  tabsFilling.add(tabId);
+  let attempt;
+  try {
+    const store = globalThis.SalesStudioStore;
+    attempt = await store.startFill(draftId, revision, tabId);
+    const draft = await store.read("drafts", draftId);
+    const saved = draft.saved;
+    const prepared = [];
+    for (const [index, photo] of saved.photos.entries()) {
+      const asset = await store.read("photos", photo.id);
+      if (!(asset?.blob instanceof Blob) || asset.blob.type !== "image/jpeg" || asset.blob.size > 8_800_000) {
+        throw new Error("A prepared photo is missing or invalid. Refresh the folder and save again.");
+      }
+      prepared.push({ id: photo.id, filename: photo.name.split("/").pop().replace(/\.[^.]+$/, "") + "-vinted.jpg",
+        sortOrder: index, contentType: "image/jpeg", sizeBytes: asset.blob.size,
+        base64: arrayBufferToBase64(await asset.blob.arrayBuffer()) });
+    }
+    // Check the revision again before any page mutation.
+    if ((await store.read("drafts", draftId)).revision !== revision) throw new Error("The listing changed before fill. Save and review it again.");
+    let imageResult;
+    for (const [index, image] of prepared.entries()) {
+      const response = await chrome.tabs.sendMessage(tabId, {
+        type: CONTENT_SCRIPT_MESSAGE_TYPES.uploadImages, preparedImages: [image],
+        reset: index === 0, commit: index === prepared.length - 1, imagePreparationError: null,
+      });
+      if (index === prepared.length - 1) imageResult = response;
+    }
+    const payload = {
+      version: PROTOCOL.version, marketplace: "vinted",
+      source: { draftId, revision }, images: saved.photos,
+      handoff: { scope: "photos-and-copy", ready: true, missingFields: [], manualSubmitRequired: true },
+      listing: { title: saved.title, description: saved.description, price: null, profile: null, metadata: {} },
+    };
+    const fields = await chrome.tabs.sendMessage(tabId, { type: CONTENT_SCRIPT_MESSAGE_TYPES.fillPageFields, payload });
+    const result = mergeFillResults(fields, imageResult);
+    const activeAttempt = attempt;
+    // A late storage error must not replace a completed fill result with a failure.
+    attempt = null;
+    await store.finishFill(activeAttempt, result);
+    return { ok: true, result };
+  } catch (error) {
+    if (attempt) {
+      const result = buildExtensionFailureResult(toMessage(error, "Fill was interrupted. Check the Vinted page."));
+      await globalThis.SalesStudioStore.finishFill(attempt, result).catch(() => {});
+    }
+    throw error;
+  } finally { tabsFilling.delete(tabId); }
+}
+
+async function fillListingTab(tabId, context) {
+  let authorization;
+  if (context.pilot) {
+    if (!isAllowedLoopbackAppOrigin(context.appOrigin)) {
+      throw new Error("Set a loopback local app origin in the extension settings.");
+    }
+    const pageState = await requestPageState(tabId);
+    if (!pageState?.supported) {
+      throw new Error("Open a supported Vinted create-listing page before filling.");
+    }
+    if (context.inbox) {
+      const { inboxAccess } = await chrome.storage.session.get("inboxAccess");
+      if (inboxAccess?.origin !== normalizeAppOrigin(context.appOrigin) || !inboxAccess?.key) {
+        throw new Error("Unlock Inbox with the local access key before filling.");
+      }
+      authorization = `Bearer ${inboxAccess.key}`;
+    }
+  }
+
+  let normalizedContext = context.pilot ? context : await setLastContext(context);
+  const handoff = await fetchHandoffPayload(normalizedContext, authorization);
   const payload = handoff.payload;
 
-  if (handoff.appOrigin !== normalizedContext.appOrigin) {
-    normalizedContext = await setLastContext({
-      ...normalizedContext,
-      appOrigin: handoff.appOrigin,
-    });
+  if (payload.handoff?.scope === "photos-and-copy") {
+    if (!context.pilot) {
+      throw new Error("Use Fill saved draft in the Notion queue.");
+    }
+    if (!payload.handoff.ready) {
+      throw new Error("Save the reviewed Notion draft before filling Vinted.");
+    }
+  } else if (context.pilot) {
+    throw new Error("The local app did not return the Notion pilot handoff.");
+  }
+  if (context.pilot || handoff.appOrigin !== normalizedContext.appOrigin) {
+    normalizedContext = await setLastContext({ ...context, appOrigin: handoff.appOrigin });
   }
 
   let fieldResult = null;
@@ -739,7 +873,7 @@ async function fillTabFromContext(tabId, context) {
   let imagePreparationError = null;
 
   try {
-    preparedImages = await prepareImageFiles(payload, normalizedContext);
+    preparedImages = await prepareImageFiles(payload, normalizedContext, authorization);
   } catch (error) {
     imagePreparationError = toMessage(
       error,
@@ -790,7 +924,7 @@ async function fillTabFromContext(tabId, context) {
   await setLastFillResult(result);
 
   try {
-    await reportFillResult(normalizedContext, result);
+    await reportFillResult(normalizedContext, result, authorization);
     return result;
   } catch (error) {
     const syncedResult = {
@@ -936,6 +1070,8 @@ async function handleFillCurrentPage(message) {
       message.context?.appOrigin ??
       storedContext?.appOrigin ??
       config.appOrigin,
+    pilot: message.context?.pilot === true,
+    inbox: message.context?.pilot === true && message.context?.inbox === true,
   };
 
   if (!context.draftId || !context.appOrigin) {
@@ -1215,9 +1351,48 @@ chrome.runtime.onStartup.addListener(() => {
 
 configureSidePanel();
 
+let openingInventory = null;
+
+function openInventoryTab() {
+  if (!openingInventory) {
+    openingInventory = (async () => {
+      const url = chrome.runtime.getURL("inventory.html");
+      const tabs = await chrome.tabs.query({ url });
+      const existing = tabs[0];
+      if (existing) {
+        await chrome.tabs.update(existing.id, { active: true });
+        await chrome.windows.update(existing.windowId, { focused: true });
+      } else {
+        await chrome.tabs.create({ url });
+      }
+      return { ok: true };
+    })().finally(() => { openingInventory = null; });
+  }
+  return openingInventory;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     switch (message?.type) {
+      case "vinted-auto:open-inventory":
+        if (sender.url !== chrome.runtime.getURL("sidepanel.html") && sender.url !== chrome.runtime.getURL("legacy-sidepanel.html")) {
+          return { ok: false, message: "Open inventory from the side panel." };
+        }
+        return openInventoryTab();
+      case "sales-studio:list-vinted-tabs": {
+        if (!isStandaloneSender(sender)) return { ok: false, message: "Open the extension workspace." };
+        const tabs = await chrome.tabs.query({});
+        return { ok: true, tabs: tabs.filter((tab) => isVintedListingUrl(tab.url))
+          .map(({ id, title, url }) => ({ id, title, url })) };
+      }
+      case "sales-studio:open-vinted": {
+        if (!isStandaloneSender(sender)) return { ok: false, message: "Open the extension workspace." };
+        const tab = await chrome.tabs.create({ url: "https://www.vinted.pt/items/new" });
+        return { ok: true, tabId: tab.id };
+      }
+      case "sales-studio:fill":
+        if (!isStandaloneSender(sender)) return { ok: false, message: "Open the extension workspace." };
+        return standaloneFill(message);
       case MESSAGE_TYPES.getPopupState:
         return {
           ok: true,
@@ -1239,6 +1414,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         };
       }
       case MESSAGE_TYPES.fillCurrentPage:
+        if (message.context?.pilot && !["sidepanel.html", "legacy-sidepanel.html"].some(
+          (path) => sender.url === chrome.runtime.getURL(path))) {
+          return { ok: false, message: "Start the Notion fill from the Chrome side panel." };
+        }
         return handleFillCurrentPage(message);
       case MESSAGE_TYPES.openVintedAndFill:
         return handleOpenVintedAndFill(message);

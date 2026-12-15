@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sales Studio</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body class="inventory-body">
+    <main class="inventory-shell">
+      <header class="inventory-header">
+        <div>
+          <p class="eyebrow">Sales Studio</p>
+          <h1>Sales Studio</h1>
+          <p class="muted">Prepare a listing and keep your inventory in Notion.</p>
+        </div>
+        <button id="inventory-reload" type="button">Reload inventory</button>
+      </header>
+
+      <nav class="studio-tabs" aria-label="Workspace">
+        <button id="studio-inventory-tab" type="button" aria-pressed="true">Notion inventory</button>
+        <button id="studio-inbox-tab" type="button" aria-pressed="false">Photos &amp; listing</button>
+      </nav>
+      <details id="inventory-access" class="inventory-access">
+        <summary>Notion connection</summary>
+        <form id="inventory-connection" class="config-form">
+          <label>
+            <span>Stock data source ID</span>
+            <input id="inventory-source" value="039f53e8-80de-4c26-9419-5454c9d1822f" required />
+          </label>
+          <label>
+            <span>Notion connection token</span>
+            <input id="inventory-token" type="password" autocomplete="off" placeholder="Leave blank to keep the saved token" />
+          </label>
+          <p class="muted">The token is saved on this device and remembered after Chrome restarts. It is not synced. Share the original Stock database with the connection.</p>
+          <button type="submit">Save connection</button>
+          <button id="inventory-forget-token" type="button" class="secondary">Forget saved token</button>
+        </form>
+      </details>
+
+      <p id="inventory-status" class="muted" role="status" aria-live="polite">Connecting to Notion…</p>
+      <div id="studio-inventory-view">
+      <section id="inventory-workspace" hidden aria-label="Inventory items">
+        <div class="inventory-filters config-form">
+          <label>
+            <span>Search items</span>
+            <input id="inventory-search" type="search" placeholder="Product name or category" />
+          </label>
+          <label id="inventory-state-label">
+            <span>Estado</span>
+            <select id="inventory-state"><option value="">All states</option></select>
+          </label>
+        </div>
+        <p id="inventory-count" class="muted" role="status"></p>
+        <div class="inventory-layout">
+          <div class="inventory-list">
+            <div class="inventory-table-scroll">
+              <table id="inventory-table">
+                <caption class="sr-only">Notion Stock items. Choose a product to view its details.</caption>
+                <thead id="inventory-head"></thead>
+                <tbody id="inventory-rows"></tbody>
+              </table>
+            </div>
+            <p id="inventory-empty" class="muted" hidden></p>
+          </div>
+          <aside id="inventory-detail" aria-label="Item details">
+            <p class="muted">Select an item to view its details.</p>
+          </aside>
+        </div>
+      </section>
+      </div>
+      <section id="studio-inbox-view" hidden aria-label="Photos and listing">
+        <div class="studio-toolbar">
+          <button id="studio-choose" type="button">Connect Vendas_Online</button>
+          <button id="studio-reconnect" type="button" class="secondary" hidden>Restore folder access</button>
+          <button id="studio-scan" type="button" class="secondary">Refresh photo index</button>
+        </div>
+        <p id="studio-connection-state" class="muted">Connect H:\O meu disco\Vendas_Online once to use 01_Inbox and 02_Stock. Source files are read only.</p>
+        <p id="studio-status" class="muted" role="status" aria-live="polite"></p>
+        <section class="studio-sources" aria-label="Photo sources">
+          <div class="studio-toolbar">
+            <label>Photo source <select id="studio-root"></select></label>
+            <label id="studio-archive-label"><input id="studio-archives" type="checkbox" /> Browse archived photo sources (99_Arquivo)</label>
+          </div>
+          <p id="studio-index-state" class="muted"></p>
+          <label class="studio-item-picker">Source folder <select id="studio-source-folder"></select></label>
+          <p id="studio-folder-state" class="muted"></p>
+          <div id="studio-tray" class="studio-photo-grid" aria-label="Unassigned source photos"></div>
+          <div class="studio-toolbar">
+            <button id="studio-tray-prev" type="button" class="ghost-button">Previous photos</button>
+            <span id="studio-tray-count" class="muted"></span>
+            <button id="studio-tray-next" type="button" class="ghost-button">Next photos</button>
+            <button id="studio-select-all" type="button" class="secondary">Select all in this folder</button>
+            <button id="studio-group" type="button">Create / open working draft from selection</button>
+          </div>
+          <p class="muted">Select photos for one item explicitly. Folder candidates and archived photos do not create or match Notion items. JPEG, PNG and WebP are supported; listing text stays manual.</p>
+        </section>
+        <label class="studio-item-picker">Working draft <select id="studio-item"><option value="">Choose a working draft</option></select></label>
+        <div id="studio-editor" hidden>
+          <p id="studio-source-state" class="muted"></p>
+          <button id="studio-refresh-draft" type="button" class="ghost-button">Refresh this draft's selected photos</button>
+          <div id="studio-photos" class="studio-photo-grid"></div>
+          <ul id="studio-issues" class="muted"></ul>
+          <label id="studio-ack-label"><input id="studio-ack" type="checkbox" /> I reviewed the excluded files.</label>
+          <form id="studio-review" class="config-form studio-review">
+            <label>Vinted title <input id="studio-title" maxlength="100" required /></label>
+            <label>Vinted description <textarea id="studio-description" rows="5" maxlength="2000" required></textarea></label>
+            <fieldset id="studio-stock-fields" class="config-form">
+              <legend>Confirm Notion Stock fields</legend>
+              <label>Product name <input id="studio-product" maxlength="2000" required /></label>
+              <label>Category (optional) <select id="studio-category"><option value="">Leave unset</option></select></label>
+              <label>Quantity (optional) <input id="studio-quantity" type="number" min="1" step="1" /></label>
+              <label>Notes (optional) <textarea id="studio-notes" rows="3" maxlength="2000"></textarea></label>
+            </fieldset>
+            <label id="studio-target-label">Save to <select id="studio-target"><option value="">New Stock item</option></select></label>
+            <label id="studio-update-label"><input id="studio-update" type="checkbox" /> Also update the filled-in Stock product, category, quantity and notes. Otherwise these Stock properties stay unchanged.</label>
+            <p id="studio-saved-state" class="muted"></p>
+            <div class="studio-toolbar">
+              <button id="studio-save-local" type="button" class="secondary">Save working copy</button>
+              <button id="studio-save-stock" type="submit">Save to Stock</button>
+              <button id="studio-discard-pending" type="button" class="ghost-button" hidden>Discard pending save (only if Notion has no page)</button>
+            </div>
+          </form>
+          <div class="studio-fill">
+            <label>Vinted new-listing tab <select id="studio-vinted-tab"><option value="">Choose a Vinted tab</option></select></label>
+            <div class="studio-toolbar">
+              <button id="studio-refresh-tabs" type="button" class="ghost-button">Refresh tabs</button>
+              <button id="studio-open-vinted" type="button" class="secondary">Open Vinted</button>
+              <button id="studio-fill" type="button">Fill saved listing</button>
+            </div>
+            <button id="studio-reset-fill" type="button" class="ghost-button">I checked Vinted · allow another fill</button>
+            <p class="muted">Set price and category on Vinted, review the page and submit manually.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script src="studio-store.js"></script>
+    <script src="studio-notion.js"></script>
+    <script src="studio-photos.js"></script>
+    <script src="inventory.js"></script>
+    <script src="studio-inbox.js"></script>
+  </body>
+</html>

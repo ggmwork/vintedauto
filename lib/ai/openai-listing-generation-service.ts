@@ -10,45 +10,9 @@ import {
   resolveGeneratedAt,
   selectRepresentativeImages,
 } from "@/lib/ai/listing-generation-shared";
-import {
-  getListingMaxImages,
-  getOpenAiBaseUrl,
-  getProviderTimeoutMs,
-  requireProviderApiKey,
-  requireProviderModel,
-} from "@/lib/ai/provider-config";
+import { requestOpenAiVision } from "@/lib/ai/openai-vision";
+import { getListingMaxImages, requireProviderModel } from "@/lib/ai/provider-config";
 import { toDataUrl } from "@/lib/ai/vision-input";
-
-interface OpenAIResponsesApiResponse {
-  model?: string;
-  created_at?: string | number;
-  output_text?: string;
-  output?: Array<{
-    content?: Array<{
-      type?: string;
-      text?: string;
-    }>;
-  }>;
-}
-
-function extractOpenAiOutputText(payload: OpenAIResponsesApiResponse) {
-  if (typeof payload.output_text === "string" && payload.output_text.trim().length > 0) {
-    return payload.output_text;
-  }
-
-  const textBlocks =
-    payload.output
-      ?.flatMap((item) => item.content ?? [])
-      .filter((item) => typeof item.text === "string")
-      .map((item) => item.text!.trim())
-      .filter(Boolean) ?? [];
-
-  if (textBlocks.length === 0) {
-    throw new Error("OpenAI returned an empty response.");
-  }
-
-  return textBlocks.join("\n");
-}
 
 class OpenAiListingGenerationService implements ListingGenerationService {
   async generate(input: ListingGenerationInput) {
@@ -57,77 +21,28 @@ class OpenAiListingGenerationService implements ListingGenerationService {
     }
 
     const model = input.modelOverride ?? requireProviderModel("listing", "openai");
-    const apiKey = requireProviderApiKey("openai");
-    const selectedImages = selectRepresentativeImages(
-      input.images,
-      getListingMaxImages()
-    );
-
-    const response = await fetch(`${getOpenAiBaseUrl()}/responses`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        input: [
-          {
-            role: "system",
-            content:
-              "You generate Vinted listing drafts from product photos and must return structured data only.",
-          },
-          {
-            role: "user",
-            content: [
-              {
-                type: "input_text",
-                text: buildListingPrompt(
-                  {
-                    ...input,
-                    images: selectedImages,
-                  },
-                  input.images.length
-                ),
-              },
-              ...selectedImages.map((image) => ({
-                type: "input_image" as const,
-                image_url: toDataUrl(
-                  image.originalFilename,
-                  image.contentType,
-                  image.bytes
-                ),
-              })),
-            ],
-          },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "listing_generation",
-            schema: listingGenerationSchema,
-            strict: true,
-          },
-        },
-      }),
-      signal: AbortSignal.timeout(getProviderTimeoutMs("openai", "listing")),
+    const images = selectRepresentativeImages(input.images, getListingMaxImages());
+    const result = await requestOpenAiVision({
+      task: "listing",
+      model,
+      system: "You generate Vinted listing drafts from product photos and must return structured data only.",
+      prompt: buildListingPrompt({ ...input, images }, input.images.length),
+      images: images.map((image) => toDataUrl(image.originalFilename, image.contentType, image.bytes)),
+      schemaName: "listing_generation",
+      schema: listingGenerationSchema,
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-
-      throw new Error(
-        `OpenAI request failed (${response.status}): ${errorText || "unknown error"}`
-      );
+    let content: ReturnType<typeof parseStructuredPayload>;
+    try {
+      content = parseStructuredPayload(result.text);
+    } catch {
+      throw new Error("OpenAI returned invalid listing JSON.");
     }
-
-    const payload = (await response.json()) as OpenAIResponsesApiResponse;
-
     return buildCanonicalGenerationResult(
       "openai",
-      payload.model || model,
-      resolveGeneratedAt(payload.created_at),
-      parseStructuredPayload(extractOpenAiOutputText(payload)),
+      result.model,
+      resolveGeneratedAt(result.createdAt),
+      content,
       input.metadata
     );
   }

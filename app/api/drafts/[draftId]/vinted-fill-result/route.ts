@@ -4,8 +4,10 @@ import { draftRepository } from "@/lib/drafts";
 import {
   applyVintedExtensionCors,
   createVintedExtensionCorsOptionsResponse,
+  isLocalVintedExtensionRequest,
 } from "@/lib/vinted/extension-cors";
 import { hydrateDraftVintedProfileState } from "@/lib/vinted/listing-profile";
+import { inboxAccessError, inboxAccessStatus, inboxExtensionHeaders, isInboxPilotRequest } from "@/lib/vinted/inbox-extension-auth";
 import type { DraftVintedHandoffState } from "@/types/draft";
 import type {
   VintedCategorySnapshotPayload,
@@ -154,7 +156,10 @@ function buildCategoryPlanFromSnapshot(snapshot: VintedCategorySnapshotPayload) 
   };
 }
 
-export function OPTIONS() {
+export function OPTIONS(request: Request) {
+  if (new URL(request.url).searchParams.get("scope") === "photos-and-copy") {
+    return new Response(null, { status: 204, headers: inboxExtensionHeaders() });
+  }
   return createVintedExtensionCorsOptionsResponse();
 }
 
@@ -182,6 +187,17 @@ export async function POST(
           },
         }
       )
+    );
+  }
+
+  const inbox = isInboxPilotRequest(request, draft);
+  const pilot = inbox || (!draft.inboxStockItemId && Boolean(draft.notionStockPageId));
+  if (inbox) {
+    const status = inboxAccessStatus(request);
+    if (status !== 200) return inboxAccessError(status);
+  } else if (pilot && !isLocalVintedExtensionRequest(request)) {
+    return applyVintedExtensionCors(
+      NextResponse.json({ error: "Open the local Chrome extension." }, { status: 403 })
     );
   }
 
@@ -224,7 +240,7 @@ export async function POST(
   }
 
   const recordedAt = new Date().toISOString();
-  const vintedProfile = result.categorySnapshot
+  const vintedProfile = !pilot && result.categorySnapshot
     ? hydrateDraftVintedProfileState({
         category: draft.metadata.category,
         state: {

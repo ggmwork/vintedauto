@@ -51,11 +51,15 @@ export function createVintedHandoffPayload(
     | "images"
     | "generation"
     | "id"
+    | "notionStockPageId"
+    | "inboxStockItemId"
+    | "inboxStockAdopted"
     | "createdAt"
     | "updatedAt"
   >,
   options?: {
     origin?: string | null;
+    photosAndCopy?: boolean;
   }
 ): VintedListingPayload {
   const vintedProfileState = hydrateDraftVintedProfileState({
@@ -79,6 +83,17 @@ export function createVintedHandoffPayload(
     resolvedVintedProfile,
     vintedProfileState
   );
+  const pilot = draft.inboxStockItemId
+    ? !draft.inboxStockAdopted || options?.photosAndCopy === true
+    : Boolean(draft.notionStockPageId);
+  const missing = pilot
+    ? [
+        ...readiness.missing.filter((field) =>
+          ["images", "title", "description"].includes(field)
+        ),
+        ...(draft.status === "ready" && draft.notionStockPageId ? [] : ["saved review"]),
+      ]
+    : readiness.missing;
 
   return {
     version: "2026-05-03",
@@ -99,15 +114,16 @@ export function createVintedHandoffPayload(
       accountLabel: null,
     },
     handoff: {
-      ready: readiness.ready,
-      missingFields: readiness.missing,
+      ...(pilot ? { scope: "photos-and-copy" as const } : {}),
+      ready: missing.length === 0,
+      missingFields: missing,
       manualSubmitRequired: true,
     },
     listing: {
       title: draft.title,
       description: draft.description,
       keywords: draft.keywords,
-      price: draft.priceSuggestion
+      price: !pilot && draft.priceSuggestion
         ? {
             amount: draft.priceSuggestion.amount,
             minAmount: draft.priceSuggestion.minAmount,
@@ -126,7 +142,7 @@ export function createVintedHandoffPayload(
         material: draft.metadata.material,
         notes: draft.metadata.notes,
       },
-      profile: {
+      profile: pilot ? null : {
         market: resolvedVintedProfile.market,
         profileKey: resolvedVintedProfile.profileKey,
         label: resolvedVintedProfile.label,

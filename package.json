@@ -9,7 +9,10 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node ./tests/clean-test-build.cjs && tsc -p tsconfig.tests.json && node --require ./tests/register-path-alias.cjs --test \".test-build/tests/**/*.test.js\"",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test:standalone": "node tests/standalone-browser.cjs",
+    "build:extension": "node extension/ui/node_modules/vite/bin/vite.js build --config extension/ui/vite.config.ts",
+    "test:extension-ui": "node tests/extension-ui-browser.cjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",

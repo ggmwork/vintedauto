@@ -1,6 +1,17 @@
 export const VINTED_AUTO_EXTENSION_ORIGIN =
   "chrome-extension://jjlanfbmjhiodmoamflpjclhfcjhcemb";
 
+export function isLocalVintedExtensionRequest(request: Request, options?: { allowOmittedOrigin: boolean }) {
+  const loopbackHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i;
+  const origin = request.headers.get("origin");
+
+  return (
+    (origin === VINTED_AUTO_EXTENSION_ORIGIN || (origin === null && options?.allowOmittedOrigin === true)) &&
+    loopbackHost.test(new URL(request.url).host) &&
+    loopbackHost.test(request.headers.get("host") ?? "")
+  );
+}
+
 const CORS_HEADER_ENTRIES = [
   ["access-control-allow-origin", VINTED_AUTO_EXTENSION_ORIGIN],
   ["access-control-allow-methods", "GET,POST,OPTIONS"],

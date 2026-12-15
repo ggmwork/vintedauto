@@ -21,6 +21,13 @@ export function getAiSettingsViewModel() {
   const listing = getListingProviderConfig();
   const grouping = getGroupingProviderConfig();
   const localModels = readLocalModelDiscoveryCacheSync();
+  const openAiKeys = [stored.openAiApiKey, process.env.OPENAI_API_KEY?.trim()];
+  const redactOpenAiKeys = (message: string) => openAiKeys.reduce<string>(
+    (redacted, key) => key ? redacted.replaceAll(key, "[redacted]") : redacted,
+    message
+  );
+  const openAiTest = stored.lastTests.openai;
+  const visionTest = stored.lastVisionTest;
 
   return {
     routerMode: getAiRouterMode(),
@@ -36,6 +43,7 @@ export function getAiSettingsViewModel() {
       },
       openai: {
         baseUrl: getOpenAiBaseUrl(),
+        apiMode: stored.openAiApiMode,
         timeoutMs: getProviderTimeoutMs("openai", "listing"),
         hasApiKey:
           Boolean(stored.openAiApiKey) || Boolean(process.env.OPENAI_API_KEY?.trim()),
@@ -53,8 +61,11 @@ export function getAiSettingsViewModel() {
         timeoutMs: getProviderTimeoutMs("local-cli", "listing"),
       },
     },
-    lastTests: stored.lastTests,
-    lastVisionTest: stored.lastVisionTest,
+    lastTests: openAiTest ? {
+      ...stored.lastTests,
+      openai: { ...openAiTest, message: redactOpenAiKeys(openAiTest.message) },
+    } : stored.lastTests,
+    lastVisionTest: visionTest ? { ...visionTest, message: redactOpenAiKeys(visionTest.message) } : null,
     localModels,
     updatedAt: stored.updatedAt,
     storedFlags: {

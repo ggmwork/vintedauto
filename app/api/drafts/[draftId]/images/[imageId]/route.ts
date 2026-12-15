@@ -7,8 +7,12 @@ import {
   createVintedExtensionCorsOptionsResponse,
 } from "@/lib/vinted/extension-cors";
 import { prepareVintedUploadImage } from "@/lib/vinted/image-upload.server";
+import { inboxAccessError, inboxAccessStatus, inboxExtensionHeaders, isInboxPilotRequest } from "@/lib/vinted/inbox-extension-auth";
 
-export function OPTIONS() {
+export function OPTIONS(request: Request) {
+  if (new URL(request.url).searchParams.get("scope") === "photos-and-copy") {
+    return new Response(null, { status: 204, headers: inboxExtensionHeaders() });
+  }
   return createVintedExtensionCorsOptionsResponse();
 }
 
@@ -35,6 +39,11 @@ export async function GET(
     return applyVintedExtensionCors(
       new NextResponse("Image not found.", { status: 404 })
     );
+  }
+
+  if (isInboxPilotRequest(request, draft)) {
+    const status = inboxAccessStatus(request);
+    if (status !== 200) return inboxAccessError(status);
   }
 
   const bytes = await draftImageStorage.read(image.storagePath);

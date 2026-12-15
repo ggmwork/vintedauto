@@ -21,6 +21,7 @@ export async function prepareVintedUploadImage(input: {
   contentType: string | null;
   originalFilename: string | null;
   imageId: string;
+  strict?: boolean;
 }): Promise<PreparedVintedUploadImage> {
   const filename = buildVintedUploadImageFilename(
     input.originalFilename,
@@ -32,7 +33,8 @@ export async function prepareVintedUploadImage(input: {
     for (const dimension of VINTED_UPLOAD_IMAGE_DIMENSIONS) {
       for (const quality of VINTED_UPLOAD_IMAGE_QUALITIES) {
         const output = await sharp(Buffer.from(input.bytes), {
-          failOn: "none",
+          failOn: input.strict ? "warning" : "none",
+          ...(input.strict ? { limitInputPixels: 50_000_000 } : {}),
         })
           .rotate()
           .resize({

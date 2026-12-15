@@ -56,7 +56,7 @@ describe("local CLI provider", () => {
     });
   });
 
-  it("prefers the bundled Codex binary over the npm launcher on Windows", () => {
+  it("prefers the npm Codex launcher over the bundled binary on Windows", () => {
     const command = resolveLocalCliCommand({
       executable: "codex",
       args: ["debug", "models"],
@@ -73,8 +73,12 @@ describe("local CLI provider", () => {
     });
 
     assert.deepEqual(command, {
-      executable: "C:\\Users\\Seller\\AppData\\Local\\OpenAI\\Codex\\bin\\codex.exe",
-      args: ["debug", "models"],
+      executable: "C:\\Program Files\\nodejs\\node.exe",
+      args: [
+        "C:\\Users\\Seller\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js",
+        "debug",
+        "models",
+      ],
     });
   });
 

@@ -18,6 +18,7 @@ import {
   replaceDatabaseFromArchive,
 } from "@/lib/data-portability/database-archive";
 import { draftRepository } from "@/lib/drafts";
+import { appendDraftImages, generateListingForDraft } from "@/lib/drafts/draft-listing";
 import { getDraftReadiness } from "@/lib/drafts/draft-readiness";
 import {
   buildReviewQueueUrl,
@@ -42,7 +43,7 @@ import {
   findActiveListingGenerationJob,
   listListingGenerationJobs,
 } from "@/lib/listing-generation-jobs";
-import { updateStoredAiSettings } from "@/lib/settings/ai-settings";
+import { normalizeOpenAiApiMode, updateStoredAiSettings } from "@/lib/settings/ai-settings";
 import { draftImageStorage } from "@/lib/storage";
 import {
   buildVintedFieldFormName,
@@ -1809,40 +1810,10 @@ export async function uploadDraftImagesAction(
     redirectToDraft(draftId);
   }
 
-  const uploadedImages = await Promise.all(
-    files.map(async (file, index) => {
-      const imageId = randomUUID();
-      const storedImage = await draftImageStorage.upload({
-        draftId,
-        imageId,
-        fileName: file.name,
-        contentType: file.type || "application/octet-stream",
-        bytes: await file.arrayBuffer(),
-      });
-
-      const nextImage: DraftImage = {
-        id: imageId,
-        draftId,
-        storagePath: storedImage.storagePath,
-        originalFilename: file.name || `image-${index + 1}`,
-        sortOrder: draft.images.length + index,
-        contentType: file.type || null,
-        sizeBytes: storedImage.sizeBytes,
-        width: storedImage.width,
-        height: storedImage.height,
-      };
-
-      return nextImage;
-    })
-  );
-
-  await draftRepository.attachImages({
-    draftId,
-    images: [...draft.images, ...uploadedImages],
-  });
+  await appendDraftImages(draft, files);
 
   redirectToDraft(draftId, {
-    flash: `Uploaded ${uploadedImages.length} image${uploadedImages.length === 1 ? "" : "s"}.`,
+    flash: `Uploaded ${files.length} image${files.length === 1 ? "" : "s"}.`,
     focus: "generate",
   });
 }
@@ -1925,28 +1896,7 @@ export async function generateDraftListingAction(draftId: string) {
   }
 
   try {
-    const images = await Promise.all(
-      draft.images.map(async (image) => ({
-        originalFilename: image.originalFilename,
-        contentType: image.contentType,
-        bytes: await draftImageStorage.read(image.storagePath),
-      }))
-    );
-
-    const generationService = getListingGenerationService();
-    const generation = await generationService.generate({
-      draftId,
-      images,
-      metadata: draft.metadata,
-      preferredLanguage: "pt",
-      currency: "EUR",
-      marketplace: "vinted",
-    });
-
-    await draftRepository.saveGeneration({
-      draftId,
-      generation,
-    });
+    const { generation } = await generateListingForDraft(draft);
 
     await completeListingGenerationJob(job.id, {
       message: `Generated listing with ${generation.provider}:${generation.model}.`,
@@ -2265,6 +2215,9 @@ export async function saveAiSettingsAction(formData: FormData) {
       listingMaxImages: parseOptionalInteger(formData.get("listingMaxImages")),
       ollamaBaseUrl: parseStringOrNull(formData.get("ollamaBaseUrl")),
       openAiBaseUrl: parseStringOrNull(formData.get("openAiBaseUrl")),
+      openAiApiMode: formData.has("openAiApiMode")
+        ? normalizeOpenAiApiMode(formData.get("openAiApiMode"))
+        : current.openAiApiMode,
       anthropicBaseUrl: parseStringOrNull(formData.get("anthropicBaseUrl")),
       localCliEnabled:
         formData.get("localCliEnabled") === "on" ||

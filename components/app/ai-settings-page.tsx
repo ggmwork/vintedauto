@@ -37,6 +37,7 @@ import type {
   AiProvider,
   AiProviderTestResult,
   AiVisionTestResult,
+  OpenAiApiMode,
 } from "@/types/ai";
 import type {
   DiscoveredLocalModel,
@@ -535,6 +536,7 @@ export function AiSettingsPage({
       };
       openai: {
         baseUrl: string;
+        apiMode: OpenAiApiMode | null;
         timeoutMs: number;
         hasApiKey: boolean;
       };
@@ -1095,6 +1097,18 @@ export function AiSettingsPage({
                     />
                   </label>
                   <label className="grid gap-2 text-sm">
+                    <span className="font-medium text-foreground">API mode</span>
+                    <select
+                      name="openAiApiMode"
+                      defaultValue={settings.providers.openai.apiMode ?? ""}
+                      className={inputClassName}
+                    >
+                      <option value="">Use environment default</option>
+                      <option value="responses">Responses</option>
+                      <option value="chat-completions">Chat Completions (FreeLLMAPI)</option>
+                    </select>
+                  </label>
+                  <label className="grid gap-2 text-sm">
                     <span className="font-medium text-foreground">API key</span>
                     <input
                       type="password"
@@ -1266,7 +1280,7 @@ export function AiSettingsPage({
             <ProviderTestCard
               provider="openai"
               title="OpenAI"
-              description="Check API auth and configured OpenAI models."
+              description="Check API access and the configured model catalog entries."
               result={settings.lastTests.openai}
             />
             <ProviderTestCard

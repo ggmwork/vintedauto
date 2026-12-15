@@ -444,7 +444,9 @@ function renderPopupState(state) {
 
   renderAppStockItems(state);
 
-  const canUseStoredContext = Boolean(lastContext?.draftId && lastContext?.appOrigin);
+  const canUseStoredContext = Boolean(
+    lastContext?.draftId && lastContext?.appOrigin && !lastContext.pilot
+  );
   const pageSupported = Boolean(pageState?.supported);
 
   if (elements.fillCurrentPageButton) {
@@ -569,6 +571,319 @@ elements.refreshAppStockButton?.addEventListener("click", () => {
   refreshPopupState().catch((error) => {
     setActionStatus(error instanceof Error ? error.message : "Refresh failed.", true);
   });
+});
+
+function bindNotionQueue(section) {
+  const get = (name) => section.querySelector(`#notion-${name}`);
+  const source = get("source");
+  const load = get("load");
+  const select = get("item");
+  const files = get("photos");
+  const title = get("title");
+  const description = get("description");
+  const stockFields = get("stock-fields");
+  const product = get("product");
+  const category = get("category");
+  const quantity = get("quantity");
+  const notes = get("notes");
+  const generateForm = get("generate-form");
+  const reviewForm = get("review-form");
+  const save = get("save");
+  const discard = get("discard");
+  const fill = get("fill");
+  const draftsInProgress = new Map();
+  const isInbox = () => source.value === "inbox";
+  const itemKey = (item) => isInbox() ? item?.id : item?.pageId;
+  const editKey = (item) => `${source.value}:${itemKey(item)}`;
+  let items = [];
+  let loadedOrigin = null;
+  let busy = false;
+  const selected = () => items.find((item) => itemKey(item) === select.value);
+
+  function setStatus(message, error = false) {
+    const status = get("status");
+    status.textContent = message;
+    status.style.color = error ? "#a12828" : "";
+  }
+
+  function updateControls() {
+    const draft = selected()?.draft;
+    const dirty = draft && (title.value !== draft.title || description.value !== draft.description);
+    const locked = isInbox() && Boolean(draft?.pending);
+    source.disabled = load.disabled = select.disabled = files.disabled = get("generate").disabled = busy;
+    title.disabled = description.disabled = busy || locked;
+    stockFields.disabled = busy || locked || Boolean(draft?.pageId) || !isInbox();
+    save.disabled = busy || !draft?.generated ||
+      (isInbox() ? Boolean(draft.pageId) && !dirty : draft.reviewed && !dirty);
+    save.textContent = isInbox()
+      ? draft?.pending ? "Check Stock save" : draft?.pageId ? "Save draft edits" : "Save to Stock"
+      : "Save draft";
+    if (discard) {
+      discard.hidden = !(isInbox() && draft?.pending);
+      discard.disabled = busy || !(isInbox() && draft?.pending);
+    }
+    fill.disabled = busy || dirty || (isInbox() ? !draft?.canFill : !draft?.reviewed);
+  }
+
+  function renderPhotoOrder(names) {
+    get("photo-order").replaceChildren(...names.map((name) => {
+      const row = document.createElement("li");
+      row.textContent = name;
+      return row;
+    }));
+  }
+
+  function renderSelection(clearFiles = false) {
+    const item = selected();
+    const draft = item?.draft;
+    if (clearFiles || draft?.imageCount) {
+      files.value = "";
+      renderPhotoOrder([]);
+    }
+    if (isInbox()) renderPhotoOrder(item?.photos ?? []);
+    generateForm.hidden = !item || Boolean(item.fromInbox || draft?.generated);
+    reviewForm.hidden = !draft?.generated;
+    get("photo-label").hidden = isInbox() || Boolean(draft?.imageCount);
+    stockFields.hidden = !isInbox();
+    get("generate").textContent = draft?.imageCount ? "Retry with saved photos" : "Generate draft";
+    const edit = draft?.pending ? undefined : draftsInProgress.get(editKey(item));
+    const copy = edit ?? draft;
+    title.value = copy?.title ?? "";
+    description.value = copy?.description ?? "";
+    product.value = edit?.product ?? draft?.stock?.product ?? item?.name ?? "";
+    category.value = edit?.categoryId ?? draft?.stock?.categoryId ?? "";
+    if (category.selectedIndex < 0) category.value = "";
+    quantity.value = edit?.quantity ?? draft?.stock?.quantity ?? "";
+    notes.value = edit?.notes ?? draft?.stock?.notes ?? "";
+    updateControls();
+  }
+
+  async function request(origin, body) {
+    const inbox = isInbox();
+    const url = new URL(inbox ? "/api/vinted/inbox-stock" : "/api/vinted/notion-stock", origin);
+    if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname)) {
+      throw new Error("Use an HTTP localhost or 127.0.0.1 app origin in Settings.");
+    }
+    const isUpload = body instanceof FormData;
+    const headers = isUpload ? {} : { "content-type": "application/json" };
+    if (inbox) {
+      const { inboxAccess } = await chrome.storage.session.get("inboxAccess");
+      if (inboxAccess?.origin !== url.origin || !inboxAccess?.key) {
+        get("access").open = true;
+        throw new Error("Enter the local Inbox access key to continue.");
+      }
+      headers.authorization = `Bearer ${inboxAccess.key}`;
+    }
+    const response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: isUpload ? body : JSON.stringify(body),
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+    }).catch(() => {
+      throw new Error("Could not reach the local app. Check that it is running and verify Settings.");
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+      if (inbox && response.status === 401) get("access").open = true;
+      if (data?.draft && selected()) {
+        selected().draft = data.draft;
+        renderSelection();
+      }
+      throw new Error(data?.error ?? "The local app did not return a queue response.");
+    }
+    return data;
+  }
+
+  async function run(message, work) {
+    if (busy) return;
+    busy = true;
+    updateControls();
+    setStatus(message);
+    try {
+      await work();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "The request failed. Try again.", true);
+    } finally {
+      busy = false;
+      updateControls();
+    }
+  }
+
+  get("access-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    run("Unlocking Inbox…", async () => {
+      const origin = new URL(getConfiguredAppOrigin()).origin;
+      const key = get("access-key").value.trim();
+      if (!/^[A-Za-z0-9_-]{43,}$/.test(key)) throw new Error("Enter the access key configured in the local app.");
+      await chrome.storage.session.set({ inboxAccess: { origin, key } });
+      get("access-key").value = "";
+      get("access").open = false;
+      setStatus("Inbox key saved for this browser session. Load Inbox to continue.");
+    });
+  });
+
+  source.addEventListener("change", () => {
+    items = [];
+    loadedOrigin = null;
+    get("access").hidden = !isInbox();
+    get("item-label").textContent = isInbox() ? "Imported group" : "Stock item";
+    get("workspace").hidden = true;
+    load.textContent = isInbox() ? "Load Inbox" : "Load queue";
+    renderSelection(true);
+    setStatus("");
+  });
+
+  async function loadChoices() {
+    try {
+      const { categories } = await request(loadedOrigin, { action: "choices" });
+      category.replaceChildren(new Option("Choose a category", ""), ...categories.map(
+        (option) => new Option(option.name, option.id)
+      ));
+      renderSelection();
+      setStatus(selected()?.draft?.pending
+        ? "Check whether the previous Stock save created a page."
+        : "Review the draft and confirm the Stock fields.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not load Stock fields.", true);
+    }
+  }
+
+  load.addEventListener("click", () => run(isInbox() ? "Scanning Inbox…" : "Loading Notion queue…", async () => {
+    const origin = getConfiguredAppOrigin();
+    const previousId = loadedOrigin === origin ? select.value : "";
+    const { items: queue, warning } = await request(origin, { action: "list" });
+    if (loadedOrigin && loadedOrigin !== origin) draftsInProgress.clear();
+    loadedOrigin = origin;
+    items = queue;
+    select.replaceChildren(new Option(isInbox() ? "Choose an imported group" : "Choose a stock item", ""), ...items.map(
+      (item) => new Option(isInbox() ? `${item.folder} · ${item.photos.length} photos` : item.name, itemKey(item))
+    ));
+    select.value = items.some((item) => itemKey(item) === previousId) ? previousId : "";
+    get("workspace").hidden = items.length === 0;
+    renderSelection(select.value !== previousId);
+    load.textContent = isInbox() ? "Reload Inbox" : "Reload queue";
+    const summary = items.length ? "Choose an item to prepare." :
+      isInbox() ? "No photo groups have been imported from Inbox." : "No Stock items are in Preparar.";
+    setStatus([warning, summary].filter(Boolean).join(" "), Boolean(warning));
+    if (isInbox() && selected()?.draft?.generated && !selected().draft.pageId) await loadChoices();
+  }));
+
+  select.addEventListener("change", () => {
+    renderSelection(true);
+    const draft = selected()?.draft;
+    if (isInbox()) {
+      if (draft?.pending) setStatus("Check whether the previous Stock save created a page.");
+      else if (draft?.pageId) setStatus("Saved to Stock.");
+      else if (draft?.generated) run("Loading Stock fields…", loadChoices);
+      else setStatus("");
+      return;
+    }
+    setStatus(selected()?.fromInbox ? "Open this draft from New from Inbox." :
+      draft?.reviewed ? "Saved draft available." :
+      draft?.generated ? "Review and save the generated draft." :
+      draft?.imageCount ? "Saved photos are available for generation." : "");
+  });
+
+  files.addEventListener("change", () => {
+    renderPhotoOrder(Array.from(files.files, (file) => file.name));
+  });
+
+  for (const input of [title, description, product, category, quantity, notes]) {
+    input.addEventListener("input", () => {
+      const item = selected();
+      if (item) draftsInProgress.set(editKey(item), {
+        title: title.value, description: description.value,
+        product: product.value, categoryId: category.value, quantity: quantity.value, notes: notes.value,
+      });
+      updateControls();
+    });
+  }
+
+  generateForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const item = selected();
+    if (!item) return;
+    const form = isInbox() ? { action: "generate", itemId: item.id } : new FormData();
+    if (form instanceof FormData) {
+      form.set("pageId", item.pageId);
+      for (const file of files.files) form.append("photos", file);
+    }
+    run("Generating draft with the configured listing AI…", async () => {
+      item.draft = (await request(loadedOrigin, form)).draft;
+      renderSelection();
+      if (isInbox()) {
+        setStatus("Review the draft and confirm the Stock fields.");
+        await loadChoices();
+      } else {
+        setStatus("Review and save the generated draft.");
+      }
+    });
+  });
+
+  reviewForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const item = selected();
+    if (!item?.draft) return;
+    const localOnly = !isInbox() || Boolean(item.draft.pageId);
+    run(localOnly ? "Saving draft locally…" : item.draft.pending ? "Checking Stock save…" : "Saving to Stock…", async () => {
+      item.draft = (await request(loadedOrigin, {
+        action: "save",
+        pageId: item.pageId,
+        draftId: item.draft.id,
+        title: title.value,
+        description: description.value,
+        ...(isInbox() ? {
+          itemId: item.id, product: product.value, categoryId: category.value,
+          quantity: quantity.value === "" ? null : Number(quantity.value), notes: notes.value,
+        } : {}),
+      })).draft;
+      draftsInProgress.delete(editKey(item));
+      renderSelection();
+      setStatus(localOnly ? "Draft saved locally." : "Saved to Notion Stock. The reviewed draft is ready to fill.");
+    });
+  });
+
+  discard?.addEventListener("click", () => {
+    const item = selected();
+    if (!item?.draft?.pending || !isInbox()) return;
+    run("Discarding pending Stock save…", async () => {
+      item.draft = (await request(loadedOrigin, {
+        action: "discard",
+        itemId: item.id,
+        draftId: item.draft.id,
+      })).draft;
+      renderSelection();
+      setStatus("Pending Stock save discarded. Save to Stock to retry. Check Notion first if you are unsure.");
+    });
+  });
+
+  fill.addEventListener("click", () => {
+    const draft = selected()?.draft;
+    if (!draft || fill.disabled) return;
+    run("Filling the current Vinted page…", async () => {
+      const response = await chrome.runtime.sendMessage({
+        type: "vinted-auto:fill-current-page",
+        context: { draftId: draft.id, appOrigin: loadedOrigin, pilot: true, inbox: isInbox() },
+      });
+      if (!response?.ok) throw new Error(response?.message ?? "Could not fill the Vinted page.");
+      setStatus(describeFillResult(response.result), response.result?.status !== "success");
+      await refreshPopupState();
+    });
+  });
+}
+
+const notionQueue = document.getElementById("notion-stock");
+if (notionQueue) bindNotionQueue(notionQueue);
+
+document.getElementById("open-inventory")?.addEventListener("click", async () => {
+  try {
+    const response = await chrome.runtime.sendMessage({ type: "vinted-auto:open-inventory" });
+    if (!response?.ok) throw new Error(response?.message ?? "Could not open inventory.");
+  } catch (error) {
+    setActionStatus(error instanceof Error ? error.message : "Could not open inventory.", true);
+  }
 });
 
 refreshPopupState().catch((error) => {

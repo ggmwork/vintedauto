@@ -358,24 +358,35 @@ export function buildListingPrompt(
 }
 
 export function selectRepresentativeImages<T>(images: T[], limit: number) {
-  if (images.length <= limit) {
+  if (images.length === 0) {
     return images;
+  }
+
+  const requested = Number.isFinite(limit) ? Math.floor(limit) : images.length;
+  const count = Math.min(Math.max(1, requested), images.length);
+
+  if (images.length <= count) {
+    return images;
+  }
+
+  if (count === 1) {
+    return [images[0]];
   }
 
   const selectedIndices = new Set<number>();
 
-  for (let step = 0; step < limit; step += 1) {
-    const index = Math.round((step * (images.length - 1)) / (limit - 1));
+  for (let step = 0; step < count; step += 1) {
+    const index = Math.round((step * (images.length - 1)) / (count - 1));
     selectedIndices.add(index);
   }
 
-  for (let index = 0; selectedIndices.size < limit && index < images.length; index += 1) {
+  for (let index = 0; selectedIndices.size < count && index < images.length; index += 1) {
     selectedIndices.add(index);
   }
 
   return Array.from(selectedIndices)
     .sort((left, right) => left - right)
-    .slice(0, limit)
+    .slice(0, count)
     .map((index) => images[index]);
 }
 
