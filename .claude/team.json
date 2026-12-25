@@ -1,0 +1,11 @@
+{
+  "project": "Sales_Studio",
+  "titlePrefix": "Sales_Studio · ",
+  "renewAfterCompactions": 3,
+  "areas": ["Global", "Coding", "Maintenance"],
+  "roles": [
+    { "role": "Command Center", "area": "Global", "model": "opus", "effort": "medium", "file": null, "session": "standing" },
+    { "role": "Coding", "area": "Coding", "model": "sonnet", "effort": "medium", "file": ".claude/agents/coder.md", "session": "standing" },
+    { "role": "Reviewer", "area": "Maintenance", "model": "opus", "effort": "medium", "file": ".claude/agents/reviewer.md", "session": "fresh each review" }
+  ]
+}

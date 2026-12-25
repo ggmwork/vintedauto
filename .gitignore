@@ -53,3 +53,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# team system
+coordination/handoffs/*
+!coordination/handoffs/.gitkeep
+.claude/settings.local.json
+.claude/worktrees/
