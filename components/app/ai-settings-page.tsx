@@ -671,7 +671,7 @@ export function AiSettingsPage({
                   Database
                 </CardTitle>
                 <CardDescription>
-                  Move listings between computers with one Vinted Auto backup file.
+                  Move listings between computers with one Sales Studio backup file.
                 </CardDescription>
               </div>
             </div>
@@ -716,7 +716,7 @@ export function AiSettingsPage({
                 <div className="space-y-1">
                   <p className="font-medium text-foreground">Export database</p>
                   <p className="text-sm text-muted-foreground">
-                    Downloads one Vinted Auto backup file with listings, drafts, stock items, and images.
+                    Downloads one Sales Studio backup file with listings, drafts, stock items, and images.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -737,12 +737,12 @@ export function AiSettingsPage({
                 <div className="space-y-1">
                   <p className="font-medium text-foreground">Import database</p>
                   <p className="text-sm text-muted-foreground">
-                    Choose a Vinted Auto backup file from another computer. Current local data is backed up first.
+                    Choose a Sales Studio backup file from another computer. Current local data is backed up first.
                   </p>
                 </div>
                 <label className="grid gap-2 text-sm">
                   <span className="font-medium text-foreground">
-                    Vinted Auto backup file <span className="text-destructive">*</span>
+                    Sales Studio backup file <span className="text-destructive">*</span>
                   </span>
                   <input
                     type="file"

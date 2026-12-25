@@ -10,7 +10,7 @@ exported, imported, and later opened from a shared folder.
 Source plan:
 
 - [56-database-portability-plan.md](./56-database-portability-plan.md)
-- [58-database-portability-reference.md](./58-database-portability-reference.md)
+- [58-database-portability-reference.md](../58-database-portability-reference.md)
 
 ## Implementation Principles
 

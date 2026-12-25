@@ -49,7 +49,7 @@ Current repo alignment:
 
 Tasks:
 
-- confirm field scope from [31-vinted-extension-field-contract.md](./31-vinted-extension-field-contract.md)
+- confirm field scope from [31-vinted-extension-field-contract.md](../31-vinted-extension-field-contract.md)
 - add `GET /api/drafts/[draftId]/vinted-handoff`
 - return `createVintedHandoffPayload(draft)` from `lib/vinted/handoff.ts`
 - expose ordered image URLs that resolve through the existing draft image route

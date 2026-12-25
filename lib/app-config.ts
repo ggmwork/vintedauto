@@ -1,5 +1,5 @@
 export const appConfig = {
-  name: "Vinted Auto",
+  name: "Sales Studio",
   description:
     "Desktop-first Vinted listing workspace for draft creation, image analysis, and AI-assisted pricing.",
   ai: {

@@ -12,7 +12,7 @@ item, generate listing text, review fields, fill Vinted, then manually submit.
 
 ## Product Purpose
 
-Vinted Auto reduces the time and friction required to create Vinted listings
+Sales Studio reduces the time and friction required to create Vinted listings
 from product photos. The product should help users organize photos into items,
 generate listing drafts, review required fields, and move data into Vinted web
 with browser autofill or copy fallback.

@@ -100,4 +100,4 @@ Reference: [49-implementation-plan-vinted-category-phase-3.md](./49-implementati
 - Future implementation has one reference for scoring, payload shape, and file
   ownership.
 
-Resolver reference: [50-vinted-category-resolver-reference.md](./50-vinted-category-resolver-reference.md)
+Resolver reference: [50-vinted-category-resolver-reference.md](../50-vinted-category-resolver-reference.md)

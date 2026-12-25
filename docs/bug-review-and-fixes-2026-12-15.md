@@ -1,4 +1,4 @@
-# Auto Sales (vintedauto) — Bug Review and Fixes
+# Sales Studio — Bug Review and Fixes
 
 Date: 2026-12-15
 Project: `C:/Users/gonca/Documents/ChatGPT/Sales_Studio/vintedauto`

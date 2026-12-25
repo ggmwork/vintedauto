@@ -245,7 +245,7 @@ Current extension source of truth:
 
 - [29-vinted-extension-research.md](./29-vinted-extension-research.md)
 - [30-vinted-extension-architecture.md](./30-vinted-extension-architecture.md)
-- [31-vinted-extension-field-contract.md](./31-vinted-extension-field-contract.md)
+- [31-vinted-extension-field-contract.md](../31-vinted-extension-field-contract.md)
 - [32-implementation-plan-vinted-extension-mvp.md](./32-implementation-plan-vinted-extension-mvp.md)
 
 ## Important open questions

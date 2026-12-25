@@ -6,7 +6,7 @@ Last updated: 2026-05-15
 
 This document answers one question:
 
-`what is the best way to let Vinted Auto use local AI CLIs like Codex or Claude Code so the user can use subscription-based CLI access instead of API keys?`
+`what is the best way to let Sales Studio use local AI CLIs like Codex or Claude Code so the user can use subscription-based CLI access instead of API keys?`
 
 ## Short Answer
 

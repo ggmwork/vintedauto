@@ -202,9 +202,9 @@ Important:
   [docs/40-vinted-dynamic-field-reference-pt.md](../docs/40-vinted-dynamic-field-reference-pt.md),
   and [docs/41-vinted-dynamic-fields-rollout.md](../docs/41-vinted-dynamic-fields-rollout.md)
   for the schema-driven later-field model
-- use [docs/35-vinted-extension-handoff-research-2026-05-03.md](../docs/35-vinted-extension-handoff-research-2026-05-03.md),
-  [docs/36-vinted-extension-recommended-bridge-architecture.md](../docs/36-vinted-extension-recommended-bridge-architecture.md),
-  and [docs/37-vinted-extension-message-reference.md](../docs/37-vinted-extension-message-reference.md)
+- use [docs/archive/35-vinted-extension-handoff-research-2026-05-03.md](../docs/archive/35-vinted-extension-handoff-research-2026-05-03.md),
+  [docs/archive/36-vinted-extension-recommended-bridge-architecture.md](../docs/archive/36-vinted-extension-recommended-bridge-architecture.md),
+  and [docs/archive/37-vinted-extension-message-reference.md](../docs/archive/37-vinted-extension-message-reference.md)
   for the direct-bridge protocol and state model
 
 ## Out of scope for this MVP

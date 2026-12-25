@@ -29,11 +29,11 @@ function logDebug(result, message, level = "info") {
   result.debug.debugLog.push(message);
 
   if (level === "warn") {
-    console.warn(`[Vinted Auto] ${message}`);
+    console.warn(`[Sales Studio] ${message}`);
     return;
   }
 
-  console.info(`[Vinted Auto] ${message}`);
+  console.info(`[Sales Studio] ${message}`);
 }
 
 function recordField(result, bucket, field) {

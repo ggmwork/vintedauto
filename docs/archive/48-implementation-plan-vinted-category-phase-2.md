@@ -25,31 +25,31 @@ Manual correction becomes data, not wasted work.
 
 App:
 
-- [types/draft.ts](../types/draft.ts)
-- [types/vinted-profile.ts](../types/vinted-profile.ts)
-- [types/vinted.ts](../types/vinted.ts)
-- [lib/drafts/local-draft-repository.ts](../lib/drafts/local-draft-repository.ts)
-- [lib/vinted/listing-profile.ts](../lib/vinted/listing-profile.ts)
-- [lib/vinted/handoff.ts](../lib/vinted/handoff.ts)
-- [app/actions.ts](../app/actions.ts)
-- [components/app/draft-vinted-profile-section.tsx](../components/app/draft-vinted-profile-section.tsx)
-- [components/app/draft-export-panel.tsx](../components/app/draft-export-panel.tsx)
+- [types/draft.ts](../../types/draft.ts)
+- [types/vinted-profile.ts](../../types/vinted-profile.ts)
+- [types/vinted.ts](../../types/vinted.ts)
+- [lib/drafts/local-draft-repository.ts](../../lib/drafts/local-draft-repository.ts)
+- [lib/vinted/listing-profile.ts](../../lib/vinted/listing-profile.ts)
+- [lib/vinted/handoff.ts](../../lib/vinted/handoff.ts)
+- [app/actions.ts](../../app/actions.ts)
+- [components/app/draft-vinted-profile-section.tsx](../../components/app/draft-vinted-profile-section.tsx)
+- [components/app/draft-export-panel.tsx](../../components/app/draft-export-panel.tsx)
 
 Extension:
 
-- [extension/vinted-form-adapter.js](../extension/vinted-form-adapter.js)
-- [extension/vinted-content-script.js](../extension/vinted-content-script.js)
-- [extension/service-worker.js](../extension/service-worker.js)
-- [extension/popup.js](../extension/popup.js)
+- [extension/vinted-form-adapter.js](../../extension/vinted-form-adapter.js)
+- [extension/vinted-content-script.js](../../extension/vinted-content-script.js)
+- [extension/service-worker.js](../../extension/service-worker.js)
+- [extension/popup.js](../../extension/popup.js)
 
 API:
 
-- [app/api/drafts/[draftId]/vinted-fill-result/route.ts](../app/api/drafts/%5BdraftId%5D/vinted-fill-result/route.ts)
+- [app/api/drafts/[draftId]/vinted-fill-result/route.ts](../../app/api/drafts/%5BdraftId%5D/vinted-fill-result/route.ts)
 
 Tests:
 
-- [tests/vinted-listing-profile.test.ts](../tests/vinted-listing-profile.test.ts)
-- [tests/vinted-handoff.test.ts](../tests/vinted-handoff.test.ts)
+- [tests/vinted-listing-profile.test.ts](../../tests/vinted-listing-profile.test.ts)
+- [tests/vinted-handoff.test.ts](../../tests/vinted-handoff.test.ts)
 
 ## Data Shape
 

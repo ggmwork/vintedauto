@@ -2532,7 +2532,7 @@ export async function replaceDatabaseFromImportAction(formData: FormData) {
 
   if (!(archive instanceof File) || archive.size === 0) {
     redirectToDatabaseSettings({
-      error: "Choose a Vinted Auto backup file before importing.",
+      error: "Choose a Sales Studio backup file before importing.",
     });
   }
 

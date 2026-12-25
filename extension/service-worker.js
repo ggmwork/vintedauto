@@ -186,7 +186,7 @@ function summarizeAppEndpointFailure(response, responseText, label) {
     trimmedText.startsWith("<!DOCTYPE") || trimmedText.startsWith("<html");
 
   if (returnedHtml) {
-    return `${label} endpoint returned ${response.status} HTML from ${origin}. Check Local app origin points to the Vinted Auto app, then restart the dev server if the route was added recently.`;
+    return `${label} endpoint returned ${response.status} HTML from ${origin}. Check Local app origin points to the Sales Studio app, then restart the dev server if the route was added recently.`;
   }
 
   return (

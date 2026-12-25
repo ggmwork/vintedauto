@@ -76,7 +76,7 @@ If any field fails:
 5. Return to the draft in the app.
 6. Open `Selector diagnostics` in the export panel.
 7. Compare the app-side stored diagnostics with the popup diagnostics.
-8. Open DevTools on the Vinted page and check console lines prefixed with `[Vinted Auto]`.
+8. Open DevTools on the Vinted page and check console lines prefixed with `[Sales Studio]`.
 
 ## Repair checklist
 

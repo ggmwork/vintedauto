@@ -21,7 +21,7 @@ export function AppTopNav() {
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-6 py-4 lg:px-8">
         <div>
           <p className="font-heading text-base font-semibold text-foreground">
-            Vinted Auto
+            Sales Studio
           </p>
         </div>
 

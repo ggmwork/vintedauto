@@ -1,4 +1,4 @@
-# Sales_Studio (Auto Sales, repo `vintedauto`)
+# Sales_Studio (product name: Sales Studio, repo `vintedauto`)
 
 Every AI app reads this file: Claude Code, Codex and Antigravity. Keep all project rules here,
 never in one app's own file.
@@ -11,8 +11,10 @@ If the `rtk` command is installed, put it before shell commands (see `RTK.md`). 
 commands normally.
 
 ## 1. Purpose and language
-A desktop tool that turns product photos into reviewed Vinted listings, plus a Chrome extension
-that reads stock from Notion and fills the Vinted form. The user is a Vinted seller.
+Sales Studio is a browser extension (the user runs it in Edge) that reads stock from Notion, prepares
+photos and listings, and fills the Vinted form. The user is a Vinted seller. An older desktop app in
+`app/` and `lib/` is being moved into it and will then be retired. Do not add features to the old app.
+The only product name shown to the user is "Sales Studio".
 Docs and commits are in English. Product rules are in `PRODUCT.md`.
 
 ## 2. Contracts
@@ -25,9 +27,9 @@ What must never change without the user's yes:
   `VINTEDAUTO_DATA_DIR`, never `.data`.
 
 ## 3. Architecture
-- `app/`: Next.js App Router pages and API routes.
-- `lib/`: AI providers, storage, watcher, grouping, inventory, Vinted handoff.
-- `extension/`: Chrome MV3 extension. Its React UI is in `extension/ui`.
+- `extension/`: Sales Studio, an MV3 extension. Its React UI is in `extension/ui`.
+- `app/`: old desktop app, Next.js pages and API routes. To be retired.
+- `lib/`: old app logic: AI providers, storage, watcher, grouping, inventory, Vinted handoff.
 - `types/`, `tests/`: shared types and tests.
 - Local JSON and file storage in `.data`. Photos arrive in `watched-inbox`. Git ignores both.
 

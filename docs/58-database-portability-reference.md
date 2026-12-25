@@ -8,8 +8,8 @@ Technical reference for import, export, and database-folder work.
 
 Use with:
 
-- [56-database-portability-plan.md](./56-database-portability-plan.md)
-- [57-implementation-plan-database-portability.md](./57-implementation-plan-database-portability.md)
+- [56-database-portability-plan.md](./archive/56-database-portability-plan.md)
+- [57-implementation-plan-database-portability.md](./archive/57-implementation-plan-database-portability.md)
 
 ## Current Data Inventory
 

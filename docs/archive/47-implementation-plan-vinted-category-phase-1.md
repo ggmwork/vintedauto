@@ -42,10 +42,10 @@ When the user clicks Fill on Vinted:
 
 Extension:
 
-- [extension/service-worker.js](../extension/service-worker.js)
-- [extension/vinted-content-script.js](../extension/vinted-content-script.js)
-- [extension/vinted-form-adapter.js](../extension/vinted-form-adapter.js)
-- [extension/README.md](../extension/README.md)
+- [extension/service-worker.js](../../extension/service-worker.js)
+- [extension/vinted-content-script.js](../../extension/vinted-content-script.js)
+- [extension/vinted-form-adapter.js](../../extension/vinted-form-adapter.js)
+- [extension/README.md](../../extension/README.md)
 
 Tests and checks:
 

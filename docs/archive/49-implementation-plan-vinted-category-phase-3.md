@@ -28,16 +28,16 @@ New or expanded app domain:
 
 Existing app:
 
-- [lib/vinted/handoff.ts](../lib/vinted/handoff.ts)
-- [lib/vinted/listing-profile.ts](../lib/vinted/listing-profile.ts)
-- [components/app/draft-vinted-profile-section.tsx](../components/app/draft-vinted-profile-section.tsx)
+- [lib/vinted/handoff.ts](../../lib/vinted/handoff.ts)
+- [lib/vinted/listing-profile.ts](../../lib/vinted/listing-profile.ts)
+- [components/app/draft-vinted-profile-section.tsx](../../components/app/draft-vinted-profile-section.tsx)
 - settings page or future admin surface
 
 Extension:
 
-- [extension/vinted-content-script.js](../extension/vinted-content-script.js)
-- [extension/vinted-form-adapter.js](../extension/vinted-form-adapter.js)
-- [extension/service-worker.js](../extension/service-worker.js)
+- [extension/vinted-content-script.js](../../extension/vinted-content-script.js)
+- [extension/vinted-form-adapter.js](../../extension/vinted-form-adapter.js)
+- [extension/service-worker.js](../../extension/service-worker.js)
 
 Tests:
 
