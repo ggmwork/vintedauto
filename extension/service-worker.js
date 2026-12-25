@@ -332,9 +332,17 @@ function finalizeFillResult(result) {
 function mergeFillResults(...parts) {
   const merged = createEmptyFillResult();
 
+  const pageFailures = [];
+
   for (const part of parts) {
     if (!part || typeof part !== "object") {
+      pageFailures.push("The Vinted page did not answer. Reload it and check the form.");
       continue;
+    }
+
+    // A page can fail before it reaches any field, so it has a reason but no failed fields.
+    if (part.status === "failure" && !part.failedFields?.length) {
+      pageFailures.push(part.message || "The Vinted page could not be filled.");
     }
 
     merged.filledFields = mergeUniqueStrings(merged.filledFields, part.filledFields ?? []);
@@ -359,7 +367,27 @@ function mergeFillResults(...parts) {
     }
   }
 
+  merged.message = mergeUniqueStrings(pageFailures).join(" ");
+
   return finalizeFillResult(merged);
+}
+
+/** A saved listing is filled only when the page confirms its title, description and photos. */
+function confirmRequiredFields(result) {
+  const labels = { title: "title", description: "description", images: "photos" };
+  const missing = Object.keys(labels).filter((field) => !result.filledFields.includes(field));
+  if (missing.length === 0) return result;
+  const unexplained = missing.filter((field) => !result.failedFields.includes(field));
+  const claimedSuccess = result.status === "success";
+  const message = claimedSuccess ? "Vinted did not confirm the whole listing." : result.message;
+  return {
+    ...result,
+    status: !claimedSuccess ? result.status : result.filledFields.length > 0 ? "partial_success" : "failure",
+    failedFields: mergeUniqueStrings(result.failedFields, missing),
+    message: unexplained.length > 0
+      ? `${message} Not filled: ${unexplained.map((field) => labels[field]).join(", ")}.`
+      : message,
+  };
 }
 
 function buildImageStageFailureResult(message) {
@@ -807,6 +835,9 @@ async function standaloneFill(message) {
         reset: index === 0, commit: index === prepared.length - 1, imagePreparationError: null,
       });
       if (index === prepared.length - 1) imageResult = response;
+      else if (response?.stagedImageCount !== index + 1) {
+        throw new Error("The Vinted page did not keep the photos. Reload it, then try again.");
+      }
     }
     const payload = {
       version: PROTOCOL.version, marketplace: "vinted",
@@ -815,7 +846,7 @@ async function standaloneFill(message) {
       listing: { title: saved.title, description: saved.description, price: null, profile: null, metadata: {} },
     };
     const fields = await chrome.tabs.sendMessage(tabId, { type: CONTENT_SCRIPT_MESSAGE_TYPES.fillPageFields, payload });
-    const result = mergeFillResults(fields, imageResult);
+    const result = confirmRequiredFields(mergeFillResults(fields, imageResult));
     const activeAttempt = attempt;
     // A late storage error must not replace a completed fill result with a failure.
     attempt = null;

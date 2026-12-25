@@ -188,7 +188,8 @@
       const config = await connection();
       const operationId = "metadata:" + pageId;
       if ((await store.read("operations", operationId))?.pending) throw new NotionError("A product save awaits confirmation. Check the product save first.");
-      const properties = metadataProperties(patch, await schema(config));
+      const stock = await schema(config);
+      metadataProperties(patch, stock);
       const keys = Object.keys(patch);
       if (!keys.length) return;
       const page = await stockPage(config, pageId);
@@ -198,7 +199,10 @@
       if (!matchesFields(current, expected, keys) || expected.version && current.version && expected.version !== current.version) throw new NotionError("This product changed in Notion. Reload the saved version before applying your changes.");
       const pendingListing = (await store.read("drafts")).some((draft) => draft.pending?.pageId === pageId);
       if (pendingListing) throw new NotionError("Check the pending listing save before changing product fields.");
-      const operation = { id: operationId, pageId, sourceId: config.sourceId, expected: current, patch, properties, pending: true };
+      // Every field was checked. Write only the ones that differ, so that equal notes keep their formatting.
+      const differs = Object.fromEntries(Object.entries(patch).filter(([key]) => !matchesFields(current, patch, [key])));
+      const properties = metadataProperties(differs, stock);
+      const operation = { id: operationId, pageId, sourceId: config.sourceId, expected: current, patch: differs, properties, pending: true };
       await store.write("operations", operation);
       try {
         await request(config, "pages/" + pageId, "PATCH", { properties });

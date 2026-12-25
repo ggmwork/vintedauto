@@ -35,6 +35,13 @@ export default function FullEditor({ product, onReturn }: { product: import("../
   const dirty = isDirty(product) || hasDraftChanges(product, draft);
   const requirements = listingSaveRequirements({ ...product, ...mappedDraft(draft) });
 
+  const labels = { name: "name", categoryId: "category", quantity: "quantity", price: "price", notes: "notes" };
+  const shown = (key: keyof typeof labels, value: string | number | null) => {
+    const text = key === "categoryId" ? CATEGORIES.find((entry) => entry.id === value)?.name ?? value : value;
+    return text === null || text === "" ? "empty" : "\"" + text + "\"";
+  };
+  const unsure = product.pageId ? (Object.keys(draft.unsure ?? {}) as (keyof typeof labels)[]).map((key) => ({ key, text: labels[key] + ": " + shown(key, draft[key]) + " (Notion has " + shown(key, product[key]) + ")" })) : [];
+
   function patch(next: Partial<import("../store/studio").EditorDraft>) {
     dispatch({ type: "draft:update", patch: next });
   }
@@ -102,7 +109,8 @@ export default function FullEditor({ product, onReturn }: { product: import("../
           </div>
         </Card>
 
-        {product.draftId ? <Button variant="outline" disabled={Boolean(state.savingId || product.pending) || hasDraftChanges(product, draft)} onClick={() => void task("Checking selected source photos…", async () => { await SalesStudioPhotos.refreshDraft(product.draftId!); await reload(product.id, false); })}>Refresh selected photos</Button> : null}
+        {product.draftId ? <Button variant="outline" disabled={Boolean(state.savingId || state.indexing || product.pending) || hasDraftChanges(product, draft)} onClick={() => void task("Checking selected source photos…", async () => { await SalesStudioPhotos.refreshDraft(product.draftId!); await reload(product.id, false); })}>Refresh selected photos</Button> : null}
+        {product.draftId && state.indexing ? <StateLine tone="info" pending>Photos are being indexed. You can refresh the selected photos when that ends.</StateLine> : null}
         <Card title="Photos" hint={draft.photos.length > 0 ? "The first photo is the main photo. Order is kept on save." : "No photos linked to this product."}>
           {draft.photos.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
@@ -173,7 +181,7 @@ export default function FullEditor({ product, onReturn }: { product: import("../
                 </span>
               </StateLine>
               <p className="text-xs text-muted-foreground">
-                The integration updates the fields you explicitly save on this product.
+                Saving the listing also saves the product fields you changed.
               </p>
             </div>
           ) : (
@@ -226,7 +234,8 @@ export default function FullEditor({ product, onReturn }: { product: import("../
         </Card>
 
         <div className="rounded-2xl border border-border bg-card p-4">
-          {product.pageId || draft.destination.mode === "existing" ? <label className="mb-3 flex items-start gap-2 text-sm"><Checkbox ariaLabel="Also update Notion product details" checked={draft.updateFields} onCheckedChange={(checked) => patch({ updateFields: checked })} /><span>Also update the changed product fields in Notion. Otherwise save the listing text and photo order only.</span></label> : null}
+          {unsure.length ? <label className="mb-3 flex items-start gap-2 text-sm"><Checkbox ariaLabel="Send values from an earlier session" checked={draft.updateFields} onCheckedChange={(checked) => patch({ updateFields: checked })} /><span>Also send all of these values from an earlier session to Notion:<span className="my-1 block">{unsure.map(({ key, text }) => <span key={key} className="block break-words">{text}</span>)}</span>They may not be changes you typed, so they are not sent unless you tick this box. To send only one of them, type it again.</span></label> : null}
+          {!product.pageId && draft.destination.mode === "existing" ? <label className="mb-3 flex items-start gap-2 text-sm"><Checkbox ariaLabel="Also update Notion product details" checked={draft.updateFields} onCheckedChange={(checked) => patch({ updateFields: checked })} /><span>Also replace this product&apos;s name, category, quantity, price and notes in Notion with the values above. Otherwise only the listing text and photo order are saved, and fields you typed stay here as unsaved changes.</span></label> : null}
           <SaveStatus />
           <Separator className="my-3" />
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -126,7 +126,8 @@ async function waitFor(client, expression) {
     }
     async function choose(label, text, client = ui) {
       await click('[aria-label=' + JSON.stringify(label) + ']', client);
-      await until(client, (text) => Array.from(document.querySelectorAll('[role=option]')).some((element) => element.textContent.trim().replace(/\s+/g, ' ') === text), text);
+      // Base UI keeps hidden, zero-size options in the DOM, so wait for a visible one.
+      await until(client, (text) => Array.from(document.querySelectorAll('[role=option]')).some((element) => element.getBoundingClientRect().width > 0 && element.textContent.trim().replace(/\s+/g, ' ') === text), text);
       await press(client, '[role=option]', text);
     }
     async function shot(name, width, client = ui) {
@@ -221,7 +222,10 @@ async function waitFor(client, expression) {
     });
     const panel = await tab(base + 'sidepanel.html');
     companion = panel;
-    await until(panel, () => Boolean(document.querySelector('[aria-label="Saved listing"]')));
+    // The select exists before the panel has loaded; wait for the saved listing and the end of loading.
+    await until(panel, () => Boolean(document.querySelector('[aria-label="Saved listing"]'))
+      && document.body.textContent.includes('Saved listing ·')
+      && !document.body.textContent.includes('Loading your workspace'));
     await choose('Saved listing', 'Browser UI listing', panel);
     await until(panel, () => document.body.textContent.includes('Reviewed UI listing'));
     await choose('Vinted new-listing tab', 'Vinted fixture', panel);

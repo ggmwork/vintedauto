@@ -43,8 +43,9 @@ export default function PhotosView() {
     <main className="min-w-0 px-5 py-5 max-md:px-3">
       <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-2xl font-semibold tracking-tight">Photos</h1><p className="mt-1 text-sm text-muted-foreground">Choose photos for one product, then review its listing.</p></div>
-        <Button disabled={busy || !state.selectedPhotoIds.length || state.connection?.needsPermission} onClick={prepare}>Prepare {state.selectedPhotoIds.length || ""} selected photos <ArrowRight className="size-4" /></Button>
+        <Button disabled={busy || state.indexing || !state.selectedPhotoIds.length || state.connection?.needsPermission} onClick={prepare}>Prepare {state.selectedPhotoIds.length || ""} selected photos <ArrowRight className="size-4" /></Button>
       </header>
+      {state.indexing ? <div className="mb-4"><StateLine tone="info" pending>Photos are being indexed. You can prepare the selected photos when that ends.</StateLine></div> : null}
       <section className="mb-5 rounded-2xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-center gap-3"><FolderOpen className="size-4" /><span className="flex-1 text-sm font-medium">{state.connection?.project?.name ?? "Connect your Vendas_Online folder"}</span>
           <Button variant="outline" disabled={busy} onClick={choose}>{state.connection?.project ? "Change folder" : "Connect folder"}</Button>

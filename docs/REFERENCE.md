@@ -11,7 +11,7 @@ Run them from the repo root. The package manager is pnpm 10.33.2.
 | Unit tests | `npm test` | 88 of 88 pass, exit 0, 2026-12-25 |
 | Build the old app | `npm run build` | Exit 0, 2026-12-25 |
 | Build the extension | `npm run build:extension` | Exit 0, same as the committed `dist`, 2026-12-25 |
-| Browser test, extension UI | `npm run test:extension-ui` | Fails at the side panel step, 2026-12-25. Cause not known. It rewrites `docs/ui/production-evidence` |
+| Browser test, extension UI | `npm run test:extension-ui` | Fails at the side panel step, 2026-12-25. The test clicks too early, see T1 in `docs/extension-known-issues.md`. It rewrites `docs/ui/production-evidence` |
 | Browser test, standalone | `npm run test:standalone` | Exit 0, 2026-12-25 |
 
 Set `VINTEDAUTO_DATA_DIR` to a temporary folder when you run tests.

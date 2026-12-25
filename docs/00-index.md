@@ -7,6 +7,8 @@ being moved into it and will then be retired. The plan and its state are in `HAN
 
 ## Start here
 
+- [extension-known-issues.md](./extension-known-issues.md) - everything in Sales Studio that is not working
+- [ui/ux-analysis-2026-12-25.md](./ui/ux-analysis-2026-12-25.md) - how the app works for the seller, and what to improve. Details: [UI review](./ui/ui-review-2026-12-25.md), [flows](./ui/ux-flows-2026-12-25.md)
 - [REFERENCE.md](./REFERENCE.md) - commands, file map and known risks
 - [extension/README.md](../extension/README.md) - how Sales Studio works today
 - [ui/production-integration.md](./ui/production-integration.md) - how the current design was built in

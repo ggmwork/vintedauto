@@ -113,6 +113,7 @@ export default function Workspace() {
           <Toolbar />
 
           <main className="px-5 pb-10 max-md:px-3">
+            {state.indexing ? <div className="pt-3"><StateLine tone="info" pending>Photos are being indexed. You can open and edit products now.</StateLine></div> : null}
             {state.inventoryError && state.loadState === "ready" ? <StateLine tone="warning">Showing the previous inventory. {state.inventoryError}</StateLine> : null}
             {state.loadState === "loading" ? (
               <LoadingGrid />

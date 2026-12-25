@@ -7,8 +7,8 @@ Only checked facts go under "Verified". No dated copies: Git keeps the history.
 
 ## Current state
 The extension becomes the only Sales Studio. The old desktop app is moved into it, then retired.
-Branch `main`, pushed up to `9faa9f1`. Step 1 of the plan (one name, docs sorted) is committed on
-top of it and not pushed.
+Branch `main`. Step 1 of the plan (one name, docs sorted) is `1a76e0f`. The fixes for B1 to B4, B13
+and T1 are the commit after it. The user said yes to both pushes on 2026-12-25.
 
 Plan, approved 2026-12-25:
 1. One visible name and sorted docs. Done.
@@ -25,15 +25,18 @@ Each step from 2 to 5 gets its own short plan first.
 - `npm test`: 88 of 88 pass. `npm run typecheck` and `npm run lint`: exit 0.
 - `.data` and `watched-inbox` did not change while the checks ran.
 - Packages reinstalled. The old app builds and starts, and Inventory shows the 12 real items.
+- B1 to B4, B13 and T1 are fixed and reviewed. All extension checks and the three browser tests exit 0
+  (browser tests in a temporary copy, Chrome, fake data). The five new test files fail on `1a76e0f`.
 - The user runs the extension in Edge. It shows 92 products from Notion.
 
 ## Not verified
-- `npm run test:extension-ui` fails at the side panel step. Test or product bug: not known.
 - Live Notion saves, Vinted fill and AI calls.
 - Codex and Antigravity have not been started in this folder yet.
 
 ## Waiting on the user
-- A yes to push step 1.
+- The discussion about what to build next. New work is paused until then.
+- A restart of the Design session, so that it gets the Doop tools and can draw the flows.
+- The three design questions at the end of `docs/ui/ux-analysis-2026-12-25.md`.
 - How AI writing works without a helper: an API key in the extension, or no AI.
 
 ## Decisions to preserve
@@ -51,7 +54,11 @@ Each step from 2 to 5 gets its own short plan first.
   `AGENTS.md` now says to use it only when it is installed.
 
 ## Next action
-Get the side panel failure explained, then write the short plan for step 2.
+Try the fixes with the user on one real product in Edge. The rare two-page cases B17 to B20 were accepted
+as known issues: keep each product open in one page only.
+New work is paused: the user wants to discuss the project first. After that, follow "Suggested
+order" in `docs/extension-known-issues.md`.
+Work on the extension only, not on the old Next.js app.
 
 ## First messages for fresh sessions
 

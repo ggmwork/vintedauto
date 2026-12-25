@@ -41,8 +41,9 @@ function SidePanel() {
         throw error;
       }
       const success = result.result?.status === "success";
-      setState((current) => ({ ...current, fill: { state: success ? "filled" : "interrupted", message: result.result?.message ?? "Check the Vinted form before trying another fill." } }));
-      await reload(null, false);
+      // The reload writes a general message, so the page's own result goes last.
+      try { await reload(null, false); }
+      finally { setState((current) => ({ ...current, fill: { state: success ? "filled" : "interrupted", message: result.result?.message ?? "Check the Vinted form before trying another fill." } })); }
     });
   }
 
@@ -114,7 +115,9 @@ function SidePanel() {
           </Button>
         </div>
 
-        {product?.pending && product.draftId ? (
+        {product?.pending?.stage === "metadata" ? (
+          <StateLine tone="warning">A product save needs checking. Open the workspace and choose Check product save.</StateLine>
+        ) : product?.pending && product.draftId ? (
           <div className="space-y-2 rounded-lg border border-warning/40 bg-warning-soft p-3">
             <Button
               size="sm"

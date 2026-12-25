@@ -94,11 +94,15 @@ unrelated page content stay unchanged.
    Text/order edits save as browser working copies with revision history.
 5. **Save listing to Notion** creates an item with **Estado = Preparar** and
    **Estado Anúncio = Sem anúncio**; Notion assigns the SKU. Alternatively,
-   select an existing Preparar item. Its properties stay unchanged unless
-   **Also update the changed product fields in Notion** is checked. This checkbox
-   also remains available for later linked-item edits. It updates only changed
-   fields, including explicitly cleared optional values. Existing state values
-   are always preserved. Saving the full listing still requires prepared photos,
+   select an existing Preparar item. On this first link its properties stay
+   unchanged unless the checkbox above the save button is ticked, which replaces
+   the product fields with the values in the form. Without it, fields you typed
+   stay in the editor as unsaved changes. After an item is linked, saving the
+   listing also saves the product fields you changed, including explicitly
+   cleared optional values. A field that changed in Notion meanwhile stops the
+   save and keeps your edits. Values stored by an earlier version that may not be
+   edits stay visible, and are sent only after you tick a box in the editor.
+   Existing state values are always preserved. Saving the full listing still requires prepared photos,
    reviewed exclusions, a title, description and valid listing fields.
 6. A **Listing for Vinted** section contains readable title, description and
    ordered photo references plus a JSON identity/revision record. Later saves
@@ -106,6 +110,9 @@ unrelated page content stay unchanged.
    Photo references identify the selected directory, item directory and files;
    photos are not uploaded to Notion and no Drive sharing link is created.
    The status distinguishes listing saves from Stock-property updates.
+
+Photo indexing runs in the background. Products can be opened, edited and saved
+while it runs, and the workspace shows a message until it ends.
 
 **Refresh photo index** updates source candidates without changing working
 drafts. **Refresh selected photos** checks just that item's
@@ -140,6 +147,9 @@ and choose **Fill saved listing**. Only the current revision saved to
 Notion can fill. The worker relays ordered JPEGs, title and description through
 the existing form adapter. Set price, category and other required fields on
 Vinted, review everything and submit manually.
+
+A fill counts as done only when the Vinted page confirms the title, description
+and photos. Otherwise the panel shows the page's reason and what is missing.
 
 Opening a tab does not fill it. Concurrent fills of one tab are rejected.
 An interrupted worker leaves a durable record; inspect Vinted and use
